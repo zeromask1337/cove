@@ -34,8 +34,9 @@ async function run(){
   wc.debugger.attach('1.3');
   const js=code=>wc.executeJavaScript(code,true);
   await win.loadURL('about:blank');
-  await wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride',{
-    width:1920,height:1080,screenWidth:1920,screenHeight:1080,mobile:false,deviceScaleFactor:1});
+  const viewport=(width,height)=>wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride',{
+    width,height,screenWidth:width,screenHeight:height,mobile:false,deviceScaleFactor:1});
+  await viewport(1920,1080);
   async function key(...keys){
     for(const k of keys) {
       const evt=k==='Back'?{keyCode:461}:typeof k==='number'?{keyCode:k}:{key:k};
@@ -64,7 +65,7 @@ async function run(){
     await wait(160);
     const overflow=await js(`[...document.querySelectorAll('button,input,h1')].filter(el=>{
       const r=el.getBoundingClientRect();
-      return r.x<24 || r.y<24 || r.right>1896 || r.bottom>1056 || el.scrollWidth>el.clientWidth+3;
+      return r.x<24 || r.y<24 || r.right>innerWidth-24 || r.bottom>innerHeight-24 || el.scrollWidth>el.clientWidth+3;
     }).map(el=>[el.dataset.action,el.innerText,el.scrollWidth,el.clientWidth])`);
     const captured=await wc.capturePage();
     fs.writeFileSync(path.join(dir,'cove-network-'+id+'.png'),captured.toPNG());
@@ -124,7 +125,11 @@ async function run(){
   assert.equal(await js('!!document.querySelector("clip")'),false);
   assert.equal(await js('getComputedStyle(document.activeElement).outlineStyle'),'none');
   assert.equal(await js('getComputedStyle(document.activeElement).boxShadow'),'none');
+  // The actual NanoCell browser is slightly shorter than the full 16:9 panel.
+  await viewport(1536,856);
+  assert.deepEqual(await js('[document.documentElement.scrollWidth,document.documentElement.scrollHeight]'),[1536,856]);
   await shot('discovery');
+  await viewport(1920,1080);
   await key('ArrowDown','ArrowDown','ArrowDown','ArrowRight','ArrowRight','Enter');
   await check('server-3');
   assert.equal(await text('.choice strong'),'Keenetic & TV');

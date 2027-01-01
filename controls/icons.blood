@@ -26,7 +26,7 @@ fn symbol(key: str) -> str {
 
 // Decorative backdrop for the source chooser. No library artwork is needed.
 fn coast() -> str {
-    r##"<svg class="coast" aria-hidden="true" viewBox="0 0 1600 900">
+    r##"<svg class="coast" preserveAspectRatio="xMidYMid slice" aria-hidden="true" viewBox="0 0 1600 900">
       <defs>
         <radialGradient id="sky" cx="76%" cy="59%" r="66%">
           <stop stop-color="#ffb57d"/><stop offset=".22" stop-color="#b35c51"/>

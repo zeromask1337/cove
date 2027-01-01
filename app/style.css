@@ -6,7 +6,7 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv{
   --paper:#f8fafc;--soft:#aab8c8;--edge:#28323c;--accent:#77e6ce;
   --bg:#101820;--tint:#1d2934;--ink:#091820;
-  background:var(--bg);color:var(--paper);width:100%;height:56.25vw;position:relative;
+  background:var(--bg);color:var(--paper);width:100%;height:min(56.25vw,100vh);position:relative;
   overflow:hidden;isolation:isolate;user-select:none;line-height:1.28;
   font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
   font-size:1.65vw;letter-spacing:-.02em;
