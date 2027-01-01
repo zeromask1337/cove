@@ -10,7 +10,7 @@ Cove opens on **Choose a source**. The TV launch discovers DLNA servers on your 
 
 Open [app/index.html](app/index.html) or the standalone export in an ordinary browser for direct network access. **Run Cinema** in T3 Code, **Open Cove.command** and `npm start` launch the offline TV lab, where you can test the chooser and address form. The lab blocks network requests. There are no npm dependencies.
 
-Use the arrows and Return to select an item, or click it. Escape acts as Back. For a partially watched video, choose **Resume** or **Start over**. In the viewer, OK toggles playback or the slideshow. Left and Right change the photo or jump ten seconds, even while paused. Down opens the other controls, and Up returns to the quick controls. The heart adds or removes a favorite. Back releases the video and restores focus to the library.
+Use the arrows and Return to select an item, or click it. Escape acts as Back. For a partially watched video, choose **Resume** or **Start over**. In the [video player](docs/tv-playback.md), OK toggles playback. Left and Right preview a seek. Press OK to confirm or Back to cancel. Down reaches the controls, then More videos. Back closes panels, hides controls and returns to the library. In the photo viewer, OK toggles the slideshow and Left or Right changes the photo.
 
 ## Try the Toshiba on the TV
 

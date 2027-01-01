@@ -73,7 +73,7 @@ fn specs(values: [str]) -> str {
 }
 fn left(t: Item) -> str { if resume(t) { "${duration(t.duration-t.at)} left" } else { "" } }
 
-fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer) -> str needs { Browser } {
+fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer, autoplay: bool) -> str needs { Browser } {
     let t = current(v)
     let title = escape(t.title)
     if v.error != "" {
@@ -88,20 +88,18 @@ fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer) -> str needs { Browser } {
         buttons.push(btn("leave","${icon("back")}Back to library","ghost"))
         return "<div class='scene'>${image(t.poster)}</div><div class='empty failure'><div class='kicker'>Playback stopped</div><h1>$title</h1><p role='alert'>${escape(v.error)}</p><div class='actions'>$buttons</div></div>"
     }
-    let movie = video(v)
+    if video(v) { return watch_ui(mut rows,v,autoplay) }
     let seq = v.sequence.len() > 1
-    let play_label = if !movie && !seq { "${icon("zoom")}Zoom" }
+    let play_label = if !seq { "${icon("zoom")}Zoom" }
         else if playing(v) { "${icon("pause")}Pause" }
-        else if movie { "${icon("play")}Play" } else { "${icon("play")}Slideshow" }
+        else { "${icon("play")}Slideshow" }
     let tools = button("leave",icon("back"),"round","Back to library")
     if v.quick {
         rows.push(row(["quick"]))
         rows.push(row(["more"]))
-        if movie { tools.push(btn("jumpback","${icon("left")}10 s","ghost")) }
-        else if seq { tools.push(btn("prev","${icon("left")}Previous","ghost")) }
+        if seq { tools.push(btn("prev","${icon("left")}Previous","ghost")) }
         tools.push(btn("quick",play_label,"primary"))
-        if movie { tools.push(btn("jumpforward","10 s${icon("right")}","ghost")) }
-        else if seq { tools.push(btn("next","Next${icon("right")}","ghost")) }
+        if seq { tools.push(btn("next","Next${icon("right")}","ghost")) }
         tools.push(btn("more","${icon("down")}Controls","ghost"))
     } else {
         let keys = row(["leave"])
@@ -109,42 +107,27 @@ fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer) -> str needs { Browser } {
             keys.push("prev")
             tools.push(button("prev",icon("prev"),"round","Previous file"))
         }
-        if movie {
-            keys.push("jumpback")
-            tools.push(button("jumpback","−10s","skip","Back ten seconds"))
-        }
         keys.push("toggle")
         tools.push(btn("toggle",play_label,"primary"))
-        if movie {
-            keys.push("jumpforward")
-            tools.push(button("jumpforward","+10s","skip","Forward ten seconds"))
-        }
         if seq {
             keys.push("next")
             tools.push(button("next",icon("next"),"round","Next file"))
         }
-        if movie {
-            keys.push("fromstart")
-            tools.push(button("fromstart",icon("reset"),"round","Start over"))
-        } else {
-            keys.push("rotate")
-            tools.push(button("rotate",icon("turn"),"round","Rotate clockwise"))
-            if seq {
-                keys.push("zoom")
-                tools.push(button("zoom",icon("zoom"),"round","Change magnification"))
-            }
+        keys.push("rotate")
+        tools.push(button("rotate",icon("turn"),"round","Rotate clockwise"))
+        if seq {
+            keys.push("zoom")
+            tools.push(button("zoom",icon("zoom"),"round","Change magnification"))
         }
         keys.push("fav")
         tools.push(heart(t))
         rows.push(move keys)
     }
-    let info = if t.description != "" && t.filename != "" { "${t.description} · ${t.filename}" } else { "${t.description}${t.filename}" }
     let scale = if v.rotation%180 == 0 { v.zoom*10 } else { v.zoom*57/10 }
     let zoom = "${scale/1000}.${(scale/100)%10}${pad(scale%100)}"
     let out = "<div class='viewpicture' style='--angle:${v.rotation}deg;--zoom:$zoom'></div>"
-    out.push("<div class='viewerinfo'><div><div class='kicker'>${escape(info)}</div><h1>$title</h1></div><span>${v.index+1} / ${v.sequence.len()}</span></div>")
+    out.push("<div class='viewerinfo'><div><div class='kicker'>${escape(t.description)}</div><h1>$title</h1></div><span>${v.index+1} / ${v.sequence.len()}</span></div>")
     out.push("<section class='transport'><p class='notice' role='status'>${escape(v.notice)}</p>")
-    if movie { out.push("<div class='timebar'><span id='elapsed'></span><div class='line'><i></i></div><span id='duration'></span></div>") }
     "$out<div class='actions'>$tools</div></section>"
 }
 

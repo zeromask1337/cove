@@ -11,6 +11,7 @@ fn folder_focus(mut a: App) {
 fn back(mut a: App) needs { Browser } {
     if viewing(a) {
         remember(mut a)
+        Browser.timer("advance",0)
         Browser.timer("slide",0)
         Browser.timer("hide",0)
         Browser.release()
@@ -182,6 +183,10 @@ fn activate(mut a: App, id: str) needs { Browser } {
             back(mut a)
             return
         }
+        if video(a.viewer) && a.viewer.error == "" {
+            video_action(mut a,id)
+            return
+        }
         if id == "more" {
             a.viewer.quick = false
             a.focus = "toggle"
@@ -240,7 +245,7 @@ fn navigate(mut a: App, dir: str) -> bool needs { Browser } {
             a.focus = "toggle"
         } else if dir != "up" {
             let delta: i32 = if dir == "left" { -1 } else { 1 }
-            if video(a.viewer) { jump(mut a.viewer,delta) } else { adjacent(mut a,delta) }
+            adjacent(mut a,delta)
         }
         return true
     }
@@ -265,7 +270,7 @@ fn valid(a: App, key: str) -> bool {
     false
 }
 fn reveal(a: App) needs { Browser } {
-    if viewing(a) && a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" {
+    if viewing(a) && !video(a.viewer) && a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" {
         Browser.tools(true)
         Browser.timer("hide",2600)
     }
@@ -277,8 +282,9 @@ fn draw(mut a: App) needs { Browser } {
     let html = if viewing(a) {
         css.push(" viewer")
         if a.viewer.error != "" { a.focus = "retry" }
-        if a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" { css.push(" sliding") }
-        viewer_ui(mut a.rows,a.viewer)
+        if video(a.viewer) { css.push(" movie") }
+        if !video(a.viewer) && a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" { css.push(" sliding") }
+        viewer_ui(mut a.rows,a.viewer,a.autoplay)
     } else if a.picker != "" { picker_ui(mut a) }
     else {
         css.push(" directory")
@@ -289,9 +295,15 @@ fn draw(mut a: App) needs { Browser } {
     }
     Browser.render(css,html,a.focus,a.network || a.picker == "edit")
     if viewing(a) && video(a.viewer) && a.viewer.error == "" {
-        progress(a.viewer)
-        reveal(a)
+        if a.viewer.tv.panel == "" && a.viewer.tv.countdown == 0 { progress(a.viewer) }
+        Browser.tools(!a.viewer.tv.hidden)
+        video_timer(a.viewer)
     }
+}
+
+fn go_back(mut a: App) needs { Browser } {
+    if viewing(a) && video(a.viewer) && video_back(mut a) { return }
+    back(mut a)
 }
 
 fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } {
@@ -302,13 +314,23 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         a.address = data.clone()
         return false
     } else if name == "hide" {
+        if viewing(a) && video(a.viewer) {
+            a.viewer.tv.hidden = true
+            a.focus = "quick"
+            Browser.focus("quick")
+        }
         Browser.tools(false)
         return false
     } else if name == "pointermove" {
-        reveal(a)
+        if viewing(a) && video(a.viewer) {
+            a.viewer.tv.hidden = false
+            Browser.tools(true)
+            video_timer(a.viewer)
+        } else { reveal(a) }
         return false
-    } else if name == "back" { back(mut a) }
+    } else if name == "back" { go_back(mut a) }
     else if name == "click" {
+        if viewing(a) { a.viewer.tv.hidden = false }
         let key = if data == "" { a.focus.clone() } else { data.clone() }
         if key == "address" {
             a.focus = "address"
@@ -326,8 +348,35 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         if a.picker != "" { return false }
         folder_focus(mut a)
     } else if viewing(a) {
-        if name == "hidden" {
-            if video(a.viewer) { pause(mut a.viewer) }
+        if name == "surface" && video(a.viewer) && a.viewer.error == "" {
+            a.viewer.tv.hidden = false
+            if a.viewer.tv.panel != "" { close_panel(mut a) }
+            else if a.viewer.tv.countdown > 0 { stop_countdown(mut a) }
+            else if a.viewer.tv.preview >= 0 { finish_seek(mut a,false) }
+            else { video_action(mut a,"toggle") }
+        } else if name == "advance" {
+            if a.viewer.tv.countdown == 0 { return false }
+            a.viewer.tv.countdown -= 1
+            if a.viewer.tv.countdown == 0 { adjacent(mut a,1) }
+            else { Browser.timer("advance",1000) }
+        } else if name == "scrub" && video(a.viewer) && a.viewer.error == "" {
+            if a.viewer.tv.panel != "" || a.viewer.tv.countdown > 0 { return false }
+            let ms = (current(a.viewer).duration.to_i64()*code.to_i64()/1000000).to_i32()
+            let preview = a.viewer.tv.preview >= 0
+            scrub(mut a,ms)
+            if data == "commit" { finish_seek(mut a,true) }
+            else if data == "cancel" { finish_seek(mut a,false) }
+            else if preview {
+                progress(a.viewer)
+                return false
+            }
+        } else if name == "hidden" {
+            if video(a.viewer) {
+                stop_countdown(mut a)
+                a.viewer.tv.preview = -1
+                a.viewer.tv.hidden = false
+                pause(mut a.viewer)
+            }
             a.viewer.sliding = false
             slide_timer(a.viewer)
         } else if name == "slide" {
@@ -335,8 +384,11 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         } else if name == "media" {
             if a.viewer.error != "" { return false }
             media_event(mut a.viewer,data)
+            if data == "ended" { end_video(mut a) }
+            if data == "waiting" { a.viewer.tv.hidden = false }
+            if data == "subtitle-error" { a.viewer.tv.warning = "Couldn’t load captions" }
             if data == "timeupdate" || data == "seeked" || data == "durationchange" {
-                progress(a.viewer)
+                if a.viewer.tv.panel == "" && a.viewer.tv.countdown == 0 { progress(a.viewer) }
                 return false
             }
         }
@@ -355,12 +407,36 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
         else if key == "ArrowDown" || code == 40 { "down" } else { "" }
     reveal(a)
     if target == "address" && !enter_key && !is_back && dir != "down" { return false }
+    if viewing(a) && video(a.viewer) && a.viewer.error == "" && !is_back && key != "Backspace" {
+        let id = media_key(key,code)
+        if dir == "" && id == "" && !enter_key { return false }
+        a.viewer.tv.hidden = false
+        if id != "" { media_command(mut a,id,repeated) }
+        else if dir != "" {
+            let preview = a.viewer.tv.preview >= 0
+            let panel = a.viewer.tv.panel.clone()
+            video_move(mut a,dir,repeated)
+            if panel == a.viewer.tv.panel && preview == (a.viewer.tv.preview >= 0) {
+                Browser.tools(true)
+                Browser.focus(a.focus)
+                if preview { progress(a.viewer) }
+                video_timer(a.viewer)
+                return true
+            }
+        }
+        else if !repeated {
+            let focused = a.focus.clone()
+            activate(mut a,focused)
+        }
+        draw(mut a)
+        return true
+    }
     if dir != "" {
         if navigate(mut a,dir) { draw(mut a) }
         return true
     }
     if is_back || key == "Backspace" {
-        if !repeated { back(mut a) }
+        if !repeated { go_back(mut a) }
     } else if enter_key || key == " " {
         let id = if target == "address" { "connect" } else if target == "" { a.focus.clone() } else { target.clone() }
         if !repeated { activate(mut a,id) }

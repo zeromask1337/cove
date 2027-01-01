@@ -112,6 +112,7 @@ fn resource(node: i32, base: str) -> Resource needs { Browser } {
     let parts = protocol.split(":")
     if parts[0] != "" && parts[0] != "http-get" && parts[0] != "*" { return Resource {} }
     let mime = if parts.len() > 2 { parts[2].clone() } else { "" }
+    if mime == "text/vtt" { return Resource { kind: "vtt", src: resolve(field(node,""),base) } }
     if mime.starts_with("audio/") || mime.starts_with("text/") { return Resource {} }
     let src = resolve(field(node,""),base)
     let kind = if mime.starts_with("video/") { "video" } else if mime.starts_with("image/") { "photo" } else { "" }
@@ -149,6 +150,7 @@ fn entry(node: i32, base: str) -> Item needs { Browser } {
     let inferred = ""
     let poster = resolve(value(node,"albumArtURI"),base)
     let resources = Vec.new<Resource>()
+    let subtitles = Vec.new<str>()
     let i: i32 = 0
     while true {
         let res = Browser.node(node,"res",i)
@@ -156,6 +158,10 @@ fn entry(node: i32, base: str) -> Item needs { Browser } {
         i += 1
         let r = resource(res,base)
         if r.src == "" { continue }
+        if r.kind == "vtt" {
+            if !subtitles.contains(r.src) { subtitles.push(r.src.clone()) }
+            continue
+        }
         if inferred == "" || r.kind == "video" { inferred = r.kind.clone() }
         if poster == "" && r.thumb && r.kind == "photo" { poster = r.src.clone() }
         resources.push(move r)
@@ -165,8 +171,9 @@ fn entry(node: i32, base: str) -> Item needs { Browser } {
     let best = Resource {}
     for r in move resources { if better(r,best,kind) { best = move r } }
     if best.src == "" { return Item {} }
-    let description = if kind == "video" { "Network video" } else { "Network photo" }
-    Item { id, title, kind, description, poster, src: best.src, quality: best.quality, duration: best.duration }
+    let description = if kind == "video" { value(node,"description") } else { "Network photo" }
+    if description == "" { description = value(node,"longDescription") }
+    Item { id, title, kind, description, subtitles, poster, src: best.src, quality: best.quality, duration: best.duration }
 }
 
 fn accept_page(mut n: Network, move items: Vec<Item>, returned: i64, total: i64) {

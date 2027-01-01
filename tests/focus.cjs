@@ -18,6 +18,7 @@ module.exports = async function checkFocus(evaluate,id,pointer=false) {
     const colors=[target,...labels].map(el=>getComputedStyle(el).color);
     if(target.matches('input')) colors.push(getComputedStyle(target,'::placeholder').color);
     return {
+      thumb:target.matches('.timeline') ? parseFloat(getComputedStyle(target.querySelector('i'),'::after').width)/innerWidth : 0,
       focused:target===document.activeElement, hovered:target.matches(':hover'),
       outline:style.outlineStyle, shadow:style.boxShadow,
       borderless:['Top','Right','Bottom','Left'].every(side=>
@@ -30,6 +31,10 @@ module.exports = async function checkFocus(evaluate,id,pointer=false) {
   assert.equal(state.outline,'none',id);
   assert.equal(state.shadow,'none',id);
   assert.ok(state.borderless,id+' has a visible border');
+  if (state.thumb) {
+    assert.ok(state.thumb>0.012,'Focused seek handle must grow');
+    return;
+  }
   assert.match(state.fill,/^rgb\(/,id+' needs a solid fill');
   assert.deepEqual(state.sameFill,[id],id+' must stand out from the other controls');
   const bg=luminance(state.fill);

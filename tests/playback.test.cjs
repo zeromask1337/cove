@@ -87,6 +87,7 @@ test('resume waits for seek ranges and respects a pause during loading',async()=
   assert.ok(video.paused);
   click('quick');
   click('jumpforward');
+  click('confirm-seek');
   video.seekable={length:1,start:()=>0,end:()=>video.duration};
   video.readyState=3;
   video.send('canplay');

@@ -21,7 +21,7 @@ const photo = (id,title,path)=>item(id,title,'imageItem.photo',
   thumb+resource(path,'image/webp','resolution="1600x1080"'));
 const audio = item('audio','Sound','audioItem.musicTrack',resource('/music.mp3','audio/mpeg')+thumb);
 const movie = (id,extra='')=>item(id,'Twin <clip> & "waves"','videoItem.movie',
-  thumb+resource('/captions.vtt','text/vtt')+resource('/media/sunset.webm?id='+id+'&part=1','video/webm',extra));
+  '<dc:description>Waves &amp; sky</dc:description>'+thumb+resource('/captions.vtt','text/vtt')+resource('/media/sunset.webm?id='+id+'&part=1','video/webm',extra));
 const tree = new Map([
   ['0',[folder('music','Music'),folder(rootFolder,'Browse Folders',9),folder('video','Video'),folder('unknown','Unknown total')]],
   [rootFolder,[folder('empty','Empty',0),folder('slow','Slow'),audio,
@@ -65,6 +65,10 @@ function fixture() {
       res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
       res.setHeader('Access-Control-Allow-Headers','soapaction,content-type');
       if(req.method==='OPTIONS') return send(204,'');
+    }
+    if(req.method==='GET' && path==='/captions.vtt'){
+      res.setHeader('Access-Control-Allow-Origin','*');
+      return send(200,'WEBVTT\n\n00:00:00.000 --> 00:00:35.000\nWaves on the shore\n','text/vtt');
     }
     if(req.method==='GET' && path==='/device.xml') return send(200,
       `<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><URLBase>${base}/upnp/</URLBase>

@@ -4,6 +4,8 @@
 
 This review covers the consumer **LG 43NANO769QA** and the European webOS 22 guide. It combines documented behavior, LG's published interface example and design judgments for a single shared disk. It is not a hands-on inspection of the installed player. Firmware, region, media source and file format affect which controls appear. LG lists [webOS 22 for this model](https://www.lg.com/de/tvs-und-soundbars/nanocell/43nano769qa/).
 
+See [Cove’s video player](tv-playback.md) for the current remote and pointer controls, settings, caption support and autoplay rules.
+
 ## 1. Feature inventory
 
 The rows below cover the Media Player functions in LG's guide, sections 5.8–5.11, with the related source and format rules. They describe the **existing LG software**. The Cinema prototype implements a subset. Live TV recordings, screen mirroring, input management and the separate art gallery are outside the player.

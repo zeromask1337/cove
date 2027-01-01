@@ -64,7 +64,7 @@ module.exports = async ({evaluate,key,check,click,displayed,wait}) => {
     return after.time;
   }
   async function jump(direction,target) {
-    await key(direction);
+    await key(direction,'Enter');
     await until('paused seek to '+target,v=>v.same && v.paused && !v.seeking &&
       Math.abs(v.time-target)<0.08 && v.elapsed && seconds(v.elapsed)===Math.floor(v.time));
   }
@@ -78,6 +78,7 @@ module.exports = async ({evaluate,key,check,click,displayed,wait}) => {
     await check('retry');
   }
   async function leaveVideo(action) {
+    if(await evaluate('!!document.querySelector(".movie.show-tools .watch")')) await key('Back');
     await key('Back');
     await check(action);
     assert.equal(await evaluate('document.activeElement.dataset.action'),action);
@@ -112,14 +113,16 @@ module.exports = async ({evaluate,key,check,click,displayed,wait}) => {
   await key('Enter'); await playing(0);
   // Let Chromium deliver the natural ended event without waiting out the clip.
   await evaluate('window.cinemaTestVideo.currentTime=window.cinemaTestVideo.duration-0.7');
-  await until('end of clip',v=>v.ended && v.paused && v.elapsed && seconds(v.elapsed)===36);
+  await until('end of clip',v=>v.ended && v.paused && v.focus==='next');
+  await key('Back'); await check('quick');
   await key('Enter'); await playing(0);
   const at=await pause();
   await jump('ArrowRight',at+10);
   await jump('ArrowRight',at+20);
   await jump('ArrowRight',at+30);
   await jump('ArrowRight',36);
-  await click('more'); await click('fromstart');
+  if ((await media()).focus==='next') await click('cancel-next');
+  await click('fromstart');
   await playing(0);
   await failMedia();
   await key('Enter'); await playing();
