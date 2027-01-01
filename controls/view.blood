@@ -54,19 +54,16 @@ fn options(t: Item) -> Vec<str> {
     if t.kind != "folder" { keys.push("fav") }
     keys
 }
-fn header(mut rows: Vec<Vec<str>>, group: str, network: bool) -> str {
+fn header(mut rows: Vec<Vec<str>>, group: str, name: str) -> str {
     let keys = row(["brand"])
     let out = "<header>${button("brand",logo(),"brand","Cove home")}<nav>"
     for (g,label) in [("folders","Folders"),("videos","Videos"),("photos","Photos"),("stars","Favorites")] {
-        if g == "folders" && !network { continue }
         keys.push("nav-$g")
         out.push(btn("nav-$g",label,if group == g { "current" } else { "" }))
     }
     keys.push("source")
     rows.push(move keys)
-    let glyph = if network { "network" } else { "drive" }
-    let detail = if network { "DLNA" } else { "Demo" }
-    let source = button("source","${icon(glyph)}Toshiba<span>via Keenetic · $detail</span>${icon("down")}","source","Change source")
+    let source = button("source","${icon("network")}<strong dir='auto'>${escape(name)}</strong><span>DLNA</span>${icon("down")}","source","Change source")
     "$out</nav><div class='spacer'></div>$source</header>"
 }
 fn specs(values: [str]) -> str {
@@ -76,49 +73,7 @@ fn specs(values: [str]) -> str {
 }
 fn left(t: Item) -> str { if resume(t) { "${duration(t.duration-t.at)} left" } else { "" } }
 
-fn cinema(mut a: App) -> str {
-    if a.list.len() == 0 {
-        a.rows.push(row(["all"]))
-        let back = btn("all","${icon("back")}Back to library","primary")
-        return "<div class='empty'>${icon("heart")}<h1>No favorites yet</h1><p>Choose the heart on a video or photo to find it here.</p>$back</div>"
-    }
-    let t = a.list[a.index]
-    let out = "<div class='scene'>${image(t.poster)}</div>"
-    out.push(header(mut a.rows,a.group,false))
-    a.rows.push(options(t))
-    let tag = if resume(t) { "Continue watching" } else if t.kind == "video" { "From your library" } else { "Featured photo" }
-    let detail = if t.kind == "video" {
-        specs([t.date.clone(),t.quality.clone(),duration(t.duration),left(t),t.description.clone()])
-    } else { specs(["Alpine summer",t.date.clone(),t.quality.clone()]) }
-    out.push("<section class='hero'><div class='kicker'><i></i>$tag</div><h1>${escape(t.title)}</h1>$detail<div class='actions'>${actions(t)}</div></section>")
-    let shelf = ""
-    let keys = Vec.new<str>()
-    for i in 0..a.list.len() {
-        if i == a.index || i/6 != a.index/6 { continue }
-        let item = a.list[i]
-        let key = "file-${item.id}"
-        let tile = "<div class='poster'>${image(item.poster)}"
-        if item.kind == "video" { tile.push("<span class='timing'>${stamp(item.duration)}</span>") }
-        if resume(item) {
-            let p = percent(item.at,item.duration)
-            tile.push("<div class='line'><i style='width:${p/10}.${p%10}%'></i></div>")
-        }
-        tile.push("</div><strong>${escape(item.title)}</strong>")
-        shelf.push(button(key,tile,"tile",item.title))
-        keys.push(move key)
-    }
-    if keys.len() > 0 {
-        a.rows.push(move keys)
-        let name = if a.group == "stars" { "favorites" } else { a.group.clone() }
-        out.push("<section class='shelf'><h2>More $name</h2><div class='shelfrow'>$shelf</div></section>")
-    }
-    if a.list.len() > 6 {
-        a.rows[0].push("page")
-        out.push(btn("page",if a.index >= 6 { "Previous 6${icon("left")}" } else { "More favorites${icon("right")}" },"morepage"))
-    }
-    out
-}
-fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer) -> str needs { Browser } {
+fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer, autoplay: bool) -> str needs { Browser } {
     let t = current(v)
     let title = escape(t.title)
     if v.error != "" {
@@ -133,20 +88,20 @@ fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer) -> str needs { Browser } {
         buttons.push(btn("leave","${icon("back")}Back to library","ghost"))
         return "<div class='scene'>${image(t.poster)}</div><div class='empty failure'><div class='kicker'>Playback stopped</div><h1>$title</h1><p role='alert'>${escape(v.error)}</p><div class='actions'>$buttons</div></div>"
     }
-    let movie = video(v)
+    if video(v) { return watch_ui(mut rows,v,autoplay) }
     let seq = v.sequence.len() > 1
-    let play_label = if !movie && !seq { "${icon("zoom")}Zoom" }
+    let play_label = if !seq { "${icon("zoom")}Zoom" }
         else if playing(v) { "${icon("pause")}Pause" }
-        else if movie { "${icon("play")}Play" } else { "${icon("play")}Slideshow" }
+        else { "${icon("play")}Slideshow" }
     let tools = button("leave",icon("back"),"round","Back to library")
     if v.quick {
-        rows.push(row(["quick"]))
+        // Keep the remote default first and accept Tab focus on the other buttons.
+        if seq { rows.push(row(["quick","leave","prev","next"])) }
+        else { rows.push(row(["quick","leave"])) }
         rows.push(row(["more"]))
-        if movie { tools.push(btn("jumpback","${icon("left")}10 s","ghost")) }
-        else if seq { tools.push(btn("prev","${icon("left")}Previous","ghost")) }
+        if seq { tools.push(btn("prev","${icon("left")}Previous","ghost")) }
         tools.push(btn("quick",play_label,"primary"))
-        if movie { tools.push(btn("jumpforward","10 s${icon("right")}","ghost")) }
-        else if seq { tools.push(btn("next","Next${icon("right")}","ghost")) }
+        if seq { tools.push(btn("next","Next${icon("right")}","ghost")) }
         tools.push(btn("more","${icon("down")}Controls","ghost"))
     } else {
         let keys = row(["leave"])
@@ -154,42 +109,27 @@ fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer) -> str needs { Browser } {
             keys.push("prev")
             tools.push(button("prev",icon("prev"),"round","Previous file"))
         }
-        if movie {
-            keys.push("jumpback")
-            tools.push(button("jumpback","−10s","skip","Back ten seconds"))
-        }
         keys.push("toggle")
         tools.push(btn("toggle",play_label,"primary"))
-        if movie {
-            keys.push("jumpforward")
-            tools.push(button("jumpforward","+10s","skip","Forward ten seconds"))
-        }
         if seq {
             keys.push("next")
             tools.push(button("next",icon("next"),"round","Next file"))
         }
-        if movie {
-            keys.push("fromstart")
-            tools.push(button("fromstart",icon("reset"),"round","Start over"))
-        } else {
-            keys.push("rotate")
-            tools.push(button("rotate",icon("turn"),"round","Rotate clockwise"))
-            if seq {
-                keys.push("zoom")
-                tools.push(button("zoom",icon("zoom"),"round","Change magnification"))
-            }
+        keys.push("rotate")
+        tools.push(button("rotate",icon("turn"),"round","Rotate clockwise"))
+        if seq {
+            keys.push("zoom")
+            tools.push(button("zoom",icon("zoom"),"round","Change magnification"))
         }
         keys.push("fav")
         tools.push(heart(t))
         rows.push(move keys)
     }
-    let info = if t.description != "" && t.filename != "" { "${t.description} · ${t.filename}" } else { "${t.description}${t.filename}" }
     let scale = if v.rotation%180 == 0 { v.zoom*10 } else { v.zoom*57/10 }
     let zoom = "${scale/1000}.${(scale/100)%10}${pad(scale%100)}"
     let out = "<div class='viewpicture' style='--angle:${v.rotation}deg;--zoom:$zoom'></div>"
-    out.push("<div class='viewerinfo'><div><div class='kicker'>${escape(info)}</div><h1>$title</h1></div><span>${v.index+1} / ${v.sequence.len()}</span></div>")
+    out.push("<div class='viewerinfo'><div><div class='kicker'>${escape(t.description)}</div><h1>$title</h1></div><span>${v.index+1} / ${v.sequence.len()}</span></div>")
     out.push("<section class='transport'><p class='notice' role='status'>${escape(v.notice)}</p>")
-    if movie { out.push("<div class='timebar'><span id='elapsed'></span><div class='line'><i></i></div><span id='duration'></span></div>") }
     "$out<div class='actions'>$tools</div></section>"
 }
 
@@ -198,7 +138,7 @@ fn choice(key: str, glyph: str, title: str, detail: str, selected: bool) -> str 
     btn(key,"${icon(glyph)}<span><strong>$title</strong><small>$detail</small></span>$mark${icon("right")}","choice")
 }
 fn picker_ui(mut a: App) -> str {
-    let out = "<div class='scene'>${image(a.demo[0].poster)}</div><section class='chooser'><div class='kicker'><i></i>"
+    let out = "${coast()}<section class='chooser'><div class='brand'>${logo()}</div>"
     if a.picker == "edit" {
         a.rows.push(row(["address"]))
         a.rows.push(row(["connect","mode","cancel"]))
@@ -206,23 +146,32 @@ fn picker_ui(mut a: App) -> str {
         let label = if desc { "Device description URL" } else { "ContentDirectory control URL · version 1" }
         let path = if desc { "rootDesc.xml" } else { "ctl/ContentDir" }
         let mode = if desc { "Use control URL" } else { "Use description URL" }
-        out.push("Toshiba via Keenetic</div><h1>Connect to DLNA</h1><label for='server'>$label</label>")
+        out.push("<h1>Connect to DLNA</h1><label for='server'>$label</label>")
         out.push("<input id='server' data-action='address' type='url' autocomplete='off' spellcheck='false' placeholder='http://server:port/$path' value='${escape(a.address)}'>")
         if a.invalid { out.push("<p role='alert'>Enter a full HTTP or HTTPS address without a password or fragment.</p>") }
-        else if desc { out.push("<p>Use the media server’s UPnP location. No login is needed.</p>") }
+        else if desc { out.push("<p>Enter the UPnP location from your media server’s device details.</p>") }
         else { out.push("<p>Use the full controlURL from the server’s ContentDirectory service.</p>") }
-        out.push("<div class='actions'>${btn("connect","${icon("network")}Connect","primary")}${btn("mode",mode,"ghost")}${btn("cancel","Back","ghost")}")
+        out.push("<div class='actions'>${btn("connect","${icon("network")}Connect","primary")}${btn("mode",mode,"ghost")}${btn("cancel","Back","ghost")}</div>")
+    } else if a.discovery.state != "" {
+        out.push("<h1>Choose a source</h1>")
+        out.push(discovery_ui(mut a))
     } else {
+        out.push("<h1>Choose a source</h1><p>Browse videos and photos on your home network.</p>")
         a.rows.push(row(["network"]))
-        a.rows.push(row(["demo"]))
-        a.rows.push(row(["cancel"]))
-        let detail = if a.helper == "" { "Home network · DLNA" } else { "Home network · Cove helper" }
-        out.push("Cove</div><h1>Choose a source</h1>")
-        out.push(choice("network","network","Toshiba via Keenetic",detail,a.network))
-        out.push(choice("demo","drive","Offline demo","Sample videos and photos",!a.network))
-        out.push("<div class='actions'>${btn("cancel","${icon("back")}Back","ghost")}")
+        let helper = a.helper != ""
+        if helper {
+            out.push(choice("network","network","Connect via Cove helper","Use the configured DLNA server",a.network && a.net.folder.loaded && a.net.mode == "helper"))
+            a.rows.push(row(["manual"]))
+        }
+        let key = if helper { "manual" } else { "network" }
+        out.push(choice(key,"network","Connect manually","Enter a DLNA server address",false))
     }
-    "$out</div></section>"
+    if a.network && a.picker == "choose" {
+        a.rows.push(row(["cancel"]))
+        let label = if a.net.folder.loaded && !a.net.pending { "Back to library" } else { "Back" }
+        out.push("<div class='actions'>${btn("cancel","${icon("back")}$label","ghost")}</div>")
+    }
+    "$out</section>"
 }
 
 fn info(t: Item) -> str {
@@ -254,7 +203,7 @@ fn directory(mut a: App) -> str {
         }
         return "$out</div></section>"
     }
-    let out = header(mut a.rows,f.group,true)
+    let out = header(mut a.rows,f.group,n.name)
     a.rows.push(row(["up"]))
     let crumb = if path.len() > 3 { "… / ${std.text.join(path[path.len()-3..].to_vec()," / ")}" } else { std.text.join(path," / ") }
     let filtered = f.group == "videos" || f.group == "photos"
@@ -265,7 +214,7 @@ fn directory(mut a: App) -> str {
     }
     out.push("<div class='directory-path'>$up<strong dir='auto'>$crumb</strong><span>$range</span></div>")
     if a.list.len() == 0 {
-        let message = if stars { "No network favorites yet" }
+        let message = if stars { "No favorites yet" }
             else if f.returned == 0 && f.start > 0 { "End of this folder" }
             else if f.returned == 0 { "This folder is empty" }
             else if filtered { "No ${f.group} on this page" } else { "No videos, photos or folders on this page" }

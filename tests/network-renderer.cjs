@@ -2,9 +2,10 @@
 const {app,BrowserWindow} = require('electron');
 const {strict:assert} = require('assert');
 const fs = require('fs');
+const checkFocus = require('./focus.cjs');
 const path = require('path');
-const [demo,helper,server]=process.argv.slice(2);
-const origins=[demo,helper,server];
+const [direct,helper,server]=process.argv.slice(2);
+const origins=[direct,helper,server];
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const dir=path.join(__dirname,'../.local');
 fs.mkdirSync(dir,{recursive:true});
@@ -33,8 +34,9 @@ async function run(){
   wc.debugger.attach('1.3');
   const js=code=>wc.executeJavaScript(code,true);
   await win.loadURL('about:blank');
-  await wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride',{
-    width:1920,height:1080,screenWidth:1920,screenHeight:1080,mobile:false,deviceScaleFactor:1});
+  const viewport=(width,height)=>wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride',{
+    width,height,screenWidth:width,screenHeight:height,mobile:false,deviceScaleFactor:1});
+  await viewport(1920,1080);
   async function key(...keys){
     for(const k of keys) {
       const evt=k==='Back'?{keyCode:461}:typeof k==='number'?{keyCode:k}:{key:k};
@@ -55,13 +57,15 @@ async function run(){
   }
   async function check(id) {
     await until(active+'==='+JSON.stringify(id));
-    assert.equal(await js('document.querySelectorAll(".active").length'),1);
+    assert.deepEqual(await js('[...document.querySelectorAll(".active")].map(el=>el.dataset.action)'),[id]);
+    await checkFocus(js,id);
   }
   async function shot(id) {
-    await wait(120);
+    await js("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+    await wait(160);
     const overflow=await js(`[...document.querySelectorAll('button,input,h1')].filter(el=>{
       const r=el.getBoundingClientRect();
-      return r.x<24 || r.y<24 || r.right>1896 || r.bottom>1056 || el.scrollWidth>el.clientWidth+3;
+      return r.x<24 || r.y<24 || r.right>innerWidth-24 || r.bottom>innerHeight-24 || el.scrollWidth>el.clientWidth+3;
     }).map(el=>[el.dataset.action,el.innerText,el.scrollWidth,el.clientWidth])`);
     const captured=await wc.capturePage();
     fs.writeFileSync(path.join(dir,'cove-network-'+id+'.png'),captured.toPNG());
@@ -71,13 +75,6 @@ async function run(){
     await js('document.querySelector("input").value='+JSON.stringify(url)+'; document.querySelector("input").dispatchEvent(new Event("input",{bubbles:true}))');
     await key('Enter');
   };
-  async function sources(){
-    await check('open');
-    await key(38,39,39,39);
-    await check('source');
-    await key(13);
-    await check('network');
-  }
   async function root(){
     await check('row-1');
     assert.equal(await text('.feature h1'),'Browse Folders');
@@ -110,19 +107,204 @@ async function run(){
     await until('document.querySelector("video").paused');
     const before=await js('document.querySelector("video").currentTime');
     await key('ArrowRight');
+    await until('!!document.querySelector("[data-action=confirm-seek]")');
+    assert.equal(await js('document.querySelector("video").currentTime'),before);
+    await key('Back');
+    assert.equal(await js('document.querySelector("video").currentTime'),before);
+    await key('ArrowRight','Enter');
     await until('!document.querySelector("video").seeking && Math.abs(document.querySelector("video").currentTime-'+(before+10)+')<0.1');
+    await key('Back');
+    assert.ok(await js('!!document.querySelector("#tv.movie:not(.show-tools) video")'));
     await key('Back');
     assert.ok(!await js('document.querySelector("video")'));
   }
 
-  await win.loadURL(demo);
+  async function watchControls(){
+    const video='document.querySelector("video")';
+    const mouse=(type,x,y,buttons=0)=>wc.debugger.sendCommand('Input.dispatchMouseEvent',{
+      type,x,y,button:type==='mouseMoved'?'none':'left',buttons,clickCount:1});
+    await key('Enter');
+    await until(video+'?.currentTime>0.1');
+    await until('!document.querySelector("#tv").classList.contains("show-tools")');
+    await mouse('mouseMoved',900,500);
+    await until('!!document.querySelector(".movie.show-tools")');
+    await mouse('mousePressed',900,500,1);
+    await mouse('mouseReleased',900,500);
+    await until(video+'.paused');
+    const before=await js(video+'.currentTime');
+    const {x,y,width}=await js('document.querySelector(".timeline").getBoundingClientRect().toJSON()');
+    await mouse('mousePressed',x+width/4,y+12,1);
+    await js('history.back()');
+    await until('!document.querySelector("[data-action=confirm-seek]")');
+    await mouse('mouseReleased',x+width/4,y+12);
+    assert.equal(await js(video+'.currentTime'),before);
+    await mouse('mousePressed',x+width/4,y+12,1);
+    await mouse('mouseMoved',x+width/2,y+12,1);
+    await until('!!document.querySelector("[data-action=confirm-seek]")');
+    assert.equal(await js(video+'.currentTime'),before);
+    assert.equal(await text('#elapsed'),'0:18');
+    await shot('scrub');
+    await mouse('mouseReleased',x+width/2,y+12);
+    await until(video+'.paused && !'+video+'.seeking && Math.abs('+video+'.currentTime-18)<0.1');
+    await key(415);
+    await until('!'+video+'.paused');
+    await key(412);
+    await until(video+'.paused');
+    await key('Back');
+    await until('!'+video+'.paused && '+video+'.currentTime>=18');
+    await key(19,'ArrowDown');
+    await check('toggle');
+    await shot('controls');
+    await key('ArrowRight','ArrowRight','ArrowRight','ArrowRight','ArrowRight','Enter');
+    await check('speed');
+    await shot('settings');
+    await key('Enter');
+    await check('rate-100');
+    await key('ArrowDown',' ');
+    assert.equal(await js(video+'.playbackRate'),1.25);
+    await key('Back','ArrowDown','Enter');
+    await check('cc-0');
+    await key('ArrowDown','Enter');
+    await until(video+'.textTracks[0].activeCues?.[0]?.text==="Waves on the shore"');
+    await click('caption-style');
+    assert.equal(await js(video+'.dataset.style'),'1');
+    await click('cc-0');
+    assert.equal(await js(video+'.textTracks[0].mode'),'disabled');
+    await key('Back','Back');
+    await check('settings');
+    // Chromium 87 has no native AudioTrackList in this build. Exercise the
+    // real Settings route with a track list limited to this fixture element.
+    await js('Object.defineProperty('+video+',"audioTracks",{value:[{label:"English",enabled:true},{language:"fr",enabled:false}]});true');
+    await key('Enter');
+    await click('audio');
+    await check('sound-0');
+    await key('ArrowDown','Enter');
+    assert.deepEqual(await js(video+'.audioTracks.map(t=>t.enabled)'),[false,true]);
+    await key('Back','Back');
+    await js('document.querySelector("[data-action=details]").focus()');
+    await key('Enter');
+    assert.match(await contents(),/640 × 360/);
+    assert.match(await contents(),/Waves & sky/);
+    await key('Back','ArrowDown','Enter');
+    await check('watch-1');
+    await key('Enter');
+    await until(video+'.src.includes("id=second") && !'+video+'.paused && '+video+'.currentTime>0.1');
+    await key('MediaTrackPrevious');
+    await until(video+'.src.includes("id=first") && '+video+'.currentTime>=18');
+    const end=async()=>{
+      await js(video+'.currentTime='+video+'.duration-0.25');
+      await until(video+'.ended');
+    };
+    await click('settings');
+    await click('repeat');
+    await key('Back');
+    await js(video+'.currentTime='+video+'.duration-0.25');
+    await until(video+'.currentTime<4 && !'+video+'.paused');
+    await click('settings');
+    await click('repeat');
+    await key('Back');
+    await end();
+    await check('next');
+    await shot('up-next');
+    const cancel=await js('document.querySelector("[data-action=cancel-next]").getBoundingClientRect().toJSON()');
+    await mouse('mousePressed',cancel.x+25,cancel.y+25,1);
+    await wait(1100); // Keep Cancel pressed across a countdown tick.
+    await mouse('mouseReleased',cancel.x+25,cancel.y+25);
+    await check('quick');
+    await click('settings');
+    await click('autoplay');
+    await key('Back','ArrowUp','Enter');
+    await until(video+'.currentTime<4 && !'+video+'.paused');
+    await end();
+    await check('quick');
+    assert.equal(await js('!!document.querySelector(".upnext")'),false);
+    await click('settings');
+    await click('autoplay');
+    await key('Back','ArrowUp','Enter');
+    await until(video+'.currentTime<4 && !'+video+'.paused');
+    await end();
+    await check('next');
+    await until(video+'.src.includes("id=second") && !'+video+'.paused && '+video+'.currentTime>0.1');
+    await end();
+    await check('quick');
+    await key(413);
+    await check('row-3');
+    await key('ArrowUp','ArrowUp','ArrowUp');
+    await check('row-0');
+    console.log('TV overlay, pointer drag, media keys, track cues, speed, queue, cancellation and autoplay passed.');
+  }
+
+  await win.loadURL(direct);
   assert.ok(await js('navigator.userAgent.includes("Chrome/87.") && typeof require==="undefined"'));
   assert.deepEqual(await js('[innerWidth,innerHeight]'),[1920,1080]);
-  await sources();
+  await check('network');
+  await until('document.querySelector(".discovery")?.innerText.includes("No servers found")');
+  await key('ArrowRight','Enter');
+  await until('!!document.querySelector(".discovery [role=alert]")');
+  await click('refresh');
+  await check('server-0');
+  assert.match(await text('.choice strong'),/^<clip> & Long name/);
+  assert.equal(await js('!!document.querySelector("clip")'),false);
+  // The actual NanoCell browser is slightly shorter than the full 16:9 panel.
+  await viewport(1536,856);
+  assert.deepEqual(await js('[document.documentElement.scrollWidth,document.documentElement.scrollHeight]'),[1536,856]);
+  await shot('discovery');
+  await viewport(1920,1080);
+  await key('ArrowDown','ArrowDown','ArrowDown','ArrowRight','ArrowRight','Enter');
+  await check('server-3');
+  assert.equal(await text('.choice strong'),'Keenetic & TV');
+  await key('Enter');
+  await check('row-1');
+  assert.match(await text('.directory-path strong'),/Keenetic & TV/);
+  await click('source');
+  await check('server-3');
+  await shot('current');
+  await click('more-servers');
+  await key('Back');
+  await click('source');
+  await check('server-3');
+  // A missed reply revokes Browse. Rediscovery should retry the same folder.
+  await click('refresh');
+  await until('document.querySelector(".discovery")?.innerText.includes("No servers found")');
+  await key('Back');
+  await click('row-1');
+  await check('browse-retry');
+  assert.match(await text('[role=alert]'),/Change source.*Refresh/);
+  await click('source');
+  await click('refresh');
+  await check('server-0');
+  await click('more-servers');
+  await key('Enter');
+  await check('row-0');
+  assert.equal(await text('.feature h1'),'Empty');
+  await key('Back','Back');
+  await check('server-3');
+  await key('ArrowDown');
+  await check('network');
   await shot('sources');
   await key('Enter');
   await check('address');
   await shot('address');
+  await key('ArrowDown'); await check('connect');
+  await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
+  const point=await js(`(()=>{
+    const r=document.querySelector('input').getBoundingClientRect();
+    return {x:r.x+r.width/2,y:r.y+r.height/2};
+  })()`);
+  const mouse=type=>wc.debugger.sendCommand('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+  await mouse('mouseMoved');
+  await checkFocus(js,'address',true);
+  await checkFocus(js,'connect');
+  await mouse('mousePressed'); await mouse('mouseReleased');
+  await wc.debugger.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+  await check('address');
+  // Tab changes native focus. The remote must continue from that control.
+  for(const type of ['keyDown','keyUp']){
+    await wc.debugger.sendCommand('Input.dispatchKeyEvent',{type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+  }
+  await check('connect');
+  await key('ArrowRight'); await check('mode');
+  await key('ArrowUp'); await check('address');
   await enterAddress('file:///not-a-server');
   assert.match(await text('[role=alert]'),/HTTP/);
   await enterAddress(server+'/device.xml');
@@ -177,6 +359,11 @@ async function run(){
   await check('row-0');
   assert.equal(await text('.feature h1'),'Twin <clip> & "waves"');
   await shot('trips');
+  await js('document.querySelector("[data-action=row-5]").focus()');
+  await key('ArrowDown'); await check('row-5');
+  await key('ArrowLeft'); await check('open');
+  assert.equal(await js('document.querySelector(".entry.selected").dataset.action'),'row-0');
+  await key('ArrowRight','ArrowRight'); await check('row-0');
   await play('first');
   await check('row-0');
   assert.match(await text('[data-action=open]'),/Resume/);
@@ -215,8 +402,7 @@ async function run(){
   await key('Enter');
   await until('document.querySelector("video")?.currentTime>=10 && !document.querySelector("video").paused');
   assert.match(await js('document.querySelector("video").src'),/id=first&/);
-  await key('Back');
-  await key('Back');
+  await key('Back','Back','Back');
   await check('row-2');
   await click('nav-videos');
   assert.equal(await js('document.querySelectorAll(".entry").length'),3);
@@ -227,21 +413,25 @@ async function run(){
   assert.match(await text('.directory-path span'),/4–6 of 9/);
   await key('Back');
   await check('row-1');
-  await key('Back','ArrowDown','Enter');
-  await check('open');
-  assert.equal(await text('.hero h1'),'After Hours');
+  await click('source');
+  await check('network');
+  await key('Back');
+  await check('source');
+  await key('Back');
+  await check('network');
+  assert.equal(await text('h1'),'Choose a source');
   console.log('Direct SOAP, nested folders, Back, paging, photo retry, duplicate titles and HTTP video passed.');
 
   // Check parsing through the real source picker and Blood's rendered state.
   for (const [path,message] of [['/upnp/invalid',/invalid XML/],['/upnp/other',/No ContentDirectory/]]) {
-    await sources();
+    await check('network');
     await key('Enter');
     await enterAddress(server+path);
     await check('browse-retry');
     assert.match(await text('[role=alert]'),message);
-    await key('Back','ArrowDown','Enter');
+    await key('Back');
   }
-  await sources();
+  await check('network');
   await key('Enter');
   await enterAddress(server+'/device.xml');
   await check('row-1');
@@ -249,25 +439,46 @@ async function run(){
   await check('row-0');
   assert.equal(await text('.directory-path span'),'1–1');
   assert.ok(await js('!!document.querySelector("[data-action=nextpage]")'));
-  await key('Back','Back','ArrowDown','Enter');
-  await sources();
+  await key('Back','Back');
+  await check('network');
   await key('Enter');
   await click('mode');
   await enterAddress(server+'/ctl/ContentDir');
   await check('browse-retry');
   assert.match(await text('[role=alert]'),/helper/);
   await win.loadURL(helper);
-  await sources();
+  await check('network');
+  await shot('helper');
+  await key('ArrowDown','Enter');
+  await check('address');
+  await key('Back');
+  await check('manual');
+  await key('ArrowUp');
+  await check('network');
   await key('Enter');
   await root();
   await trips();
-  await play('first');
-  await check('row-0');
+  await watchControls();
+  await require('./network-playback.cjs')({evaluate:js,key,check,click,displayed:text,wait});
   await key('ArrowDown','Enter');
   await until('document.querySelector(".viewpicture img")?.naturalWidth>0');
   await key('Enter');
-  await until('document.querySelector(".viewpicture img")?.src.endsWith("/trees.webp")');
-  await key('Enter');
+  await js('document.querySelector("[data-action=leave]").focus()');
+  // Check between the hide timer and the slide change, then after the redraw.
+  await wait(3100);
+  const opacity=()=>js('getComputedStyle(document.querySelector(".transport")).opacity');
+  assert.equal(await opacity(),'1');
+  await until('document.querySelector(".viewpicture img")?.src.endsWith("/trees.webp") && document.querySelector(".viewpicture img").naturalWidth>0');
+  await check('leave');
+  assert.equal(await opacity(),'1');
+  await key('ArrowUp','Enter','ArrowDown','ArrowRight','ArrowRight','Enter');
+  await check('rotate');
+  assert.equal(await js('document.querySelector(".viewpicture").style.getPropertyValue("--angle")'),'90deg');
+  await click('fav');
+  await key('Back');
+  await check('row-2');
+  await click('nav-stars');
+  assert.equal(await js('document.querySelectorAll(".entry").length'),2);
   await key('Back','Back');
   await check('row-1');
   assert.deepEqual(outside,[]);

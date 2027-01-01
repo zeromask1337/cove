@@ -20,13 +20,31 @@ class Media extends EventTarget {
   play() { this.paused=false; return Promise.resolve(); }
   send(event) { this.dispatchEvent(new Event(event)); }
 }
+// One Browse response, represented as the DOM nodes the browser would return.
+// The loopback renderer suite exercises the real XML parser and HTTP stack.
+function node(localName,textContent='',attributes={},children=[]) {
+  return {localName,textContent,children,getAttribute:key=>attributes[key],
+    getElementsByTagNameNS:(_,tag)=>children.filter(child=>child.localName===tag)};
+}
+class DOMParser {
+  parseFromString() {
+    const item=node('item','',{id:'1'},[
+      node('title','Playback test'),node('class','object.item.videoItem'),
+      node('res','/video',{protocolInfo:'http-get:*:video/webm:*',duration:'0:00:36'})
+    ]);
+    const result=node('Result','',{},[node('DIDL-Lite','',{},[item])]);
+    const browse=node('BrowseResponse','',{},[result,node('NumberReturned','1'),node('TotalMatches','1')]);
+    return {documentElement:node('Envelope','',{},[browse]),getElementsByTagNameNS:()=>[]};
+  }
+}
 async function create() {
   const ui={innerHTML:'',querySelectorAll:()=>[],querySelector:s=>s.startsWith('.active')||s.startsWith('.feature')?null:{style:{}}};
   const screen=Object.assign(new EventTarget(),{classList:{toggle(){}},prepend(){}});
   const window=new EventTarget();
-  const video=new Media();
+  const seed=new Media(), video=new Media(), restarted=new Media(), players=[seed,video,restarted];
   const document=Object.assign(new EventTarget(),{
-    createElement:()=>video,querySelector:()=>null,getElementById:id=>id==='tv'?screen:ui
+    createElement:()=>players.shift(),querySelector:()=>({content:'http://localhost/control'}),
+    getElementById:id=>id==='tv'?screen:ui
   });
   let loaded;
   const ready=new Promise(resolve=>{loaded=resolve;});
@@ -37,6 +55,7 @@ async function create() {
   }};
   vm.runInNewContext(fs.readFileSync('app/bridge.js','utf8'),{
     document,window,location:{protocol:'file:'},HTMLVideoElement:Media,HTMLImageElement:class {},
+    URL,DOMParser,AbortController,fetch:async()=>new Response('<Envelope/>'),
     TextDecoder,TextEncoder,atob,WebAssembly:wasm,setTimeout:()=>0,clearTimeout,console
   });
   await ready;
@@ -46,7 +65,17 @@ async function create() {
     Object.defineProperty(event,'target',{value:button});
     screen.dispatchEvent(event);
   };
-  return {ui,video,click};
+  click('network');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(ui.innerHTML,/Playback test/);
+  // Create a resume point using normal viewer events.
+  click('open');
+  seed.readyState=3;
+  seed.send('canplay');
+  seed.currentTime=8;
+  click('leave');
+  assert.match(ui.innerHTML,/Resume 0:08/);
+  return {ui,video,restarted,click};
 }
 
 test('resume waits for seek ranges and respects a pause during loading',async()=>{
@@ -58,6 +87,7 @@ test('resume waits for seek ranges and respects a pause during loading',async()=
   assert.ok(video.paused);
   click('quick');
   click('jumpforward');
+  click('confirm-seek');
   video.seekable={length:1,start:()=>0,end:()=>video.duration};
   video.readyState=3;
   video.send('canplay');
@@ -68,8 +98,23 @@ test('resume waits for seek ranges and respects a pause during loading',async()=
   assert.match(ui.innerHTML,/Resume 0:18/);
 });
 
+test('a seek during loading resumes only if the decoded video continues past the target',async()=>{
+  for (const duration of [35.5,36,36.5]) {
+    const {video,click}=await create();
+    click('open');
+    // From 8s, three steps reach the advertised end of 36s.
+    for (let i=0;i<3;i++) { click('jumpforward'); click('confirm-seek'); }
+    video.duration=duration;
+    video.seekable={length:1,start:()=>0,end:()=>duration};
+    video.readyState=3;
+    video.send('canplay');
+    assert.equal(video.currentTime,Math.min(36,duration));
+    assert.equal(video.paused,duration<=36);
+  }
+});
+
 test('a stream without seeking keeps the timestamp and permits a fresh start',async()=>{
-  const {video,ui,click}=await create();
+  const {video,ui,click,restarted}=await create();
   click('open');
   video.readyState=3;
   video.send('canplay');
@@ -79,10 +124,11 @@ test('a stream without seeking keeps the timestamp and permits a fresh start',as
   click('leave');
   assert.match(ui.innerHTML,/Resume 0:08/);
   click('restart');
-  video.send('canplay');
+  restarted.readyState=3;
+  restarted.send('canplay');
   assert.doesNotMatch(ui.innerHTML,/cannot seek/);
-  assert.ok(!video.paused);
-  assert.equal(video.currentTime,0);
+  assert.ok(!restarted.paused);
+  assert.equal(restarted.currentTime,0);
 });
 
 test('a rejected play request offers recovery without moving the playhead',async()=>{
@@ -107,5 +153,5 @@ test('late events and play rejection after Back cannot change the viewer',async(
   reject(new Error('interrupted'));
   await Promise.resolve();
   assert.equal(ui.innerHTML,html);
-  assert.match(html,/After Hours/);
+  assert.match(html,/Playback test/);
 });

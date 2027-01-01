@@ -5,7 +5,7 @@ const http = require('node:http');
 const {once} = require('node:events');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
-const asset = name=>readFileSync(join(__dirname,'../app/media',name));
+const asset = name=>readFileSync(join(__dirname,'media',name));
 const files = {'/media/sunset.webm':asset('sunset.webm'),'/media/lake.webp':asset('cliff.webp'),
   '/media/trees.webp':asset('car.webp')};
 const xml = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -21,7 +21,7 @@ const photo = (id,title,path)=>item(id,title,'imageItem.photo',
   thumb+resource(path,'image/webp','resolution="1600x1080"'));
 const audio = item('audio','Sound','audioItem.musicTrack',resource('/music.mp3','audio/mpeg')+thumb);
 const movie = (id,extra='')=>item(id,'Twin <clip> & "waves"','videoItem.movie',
-  thumb+resource('/captions.vtt','text/vtt')+resource('/media/sunset.webm?id='+id+'&part=1','video/webm',extra));
+  '<dc:description>Waves &amp; sky</dc:description>'+thumb+resource('/captions.vtt','text/vtt')+resource('/media/sunset.webm?id='+id+'&part=1','video/webm',extra));
 const tree = new Map([
   ['0',[folder('music','Music'),folder(rootFolder,'Browse Folders',9),folder('video','Video'),folder('unknown','Unknown total')]],
   [rootFolder,[folder('empty','Empty',0),folder('slow','Slow'),audio,
@@ -66,9 +66,14 @@ function fixture() {
       res.setHeader('Access-Control-Allow-Headers','soapaction,content-type');
       if(req.method==='OPTIONS') return send(204,'');
     }
+    if(req.method==='GET' && path==='/captions.vtt'){
+      res.setHeader('Access-Control-Allow-Origin','*');
+      return send(200,'WEBVTT\n\n00:00:00.000 --> 00:00:35.000\nWaves on the shore\n','text/vtt');
+    }
     if(req.method==='GET' && path==='/device.xml') return send(200,
       `<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><URLBase>${base}/upnp/</URLBase>
-      <device><friendlyName>Keenetic &amp; TV</friendlyName><serviceList>
+      <device><deviceType>urn:schemas-upnp-org:device:MediaServer:2</deviceType>
+      <UDN>uuid:fixture</UDN><friendlyName>Keenetic &amp; TV</friendlyName><serviceList>
       <service><serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType></service>
       <service><serviceType>${service}2</serviceType><controlURL>ctl/ContentDir</controlURL></service>
       </serviceList></device></root>`);

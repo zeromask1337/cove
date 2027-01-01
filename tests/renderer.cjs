@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('fs');
+const checkFocus = require('./focus.cjs');
 const path = require('path');
 const assert = require('assert').strict;
 const delay = ms => new Promise(resolve=>setTimeout(resolve,ms));
@@ -28,11 +29,12 @@ module.exports = async ({win,evaluate,data}) => {
   assert.equal(await evaluate('innerHeight'),1080);
   assert.equal(await evaluate('engine.orbit(17,2000000)'),7030);
   assert.ok(await evaluate('navigator.userAgent.includes("Chrome/87.")'));
+  await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
   await snapshot('nano');
   await key('ArrowUp'); await key('ArrowRight');
-  assert.equal(await evaluate('document.activeElement.id'),'calibrate');
+  await checkFocus(evaluate,'calibrate');
   await key('ArrowDown');
-  assert.equal(await evaluate('document.activeElement.id'),'run');
+  await checkFocus(evaluate,'run');
   await key('ArrowLeft'); await key('Enter');
   await waitFor('document.getElementById("state").textContent==="Paused"');
   await key('Escape');
@@ -46,6 +48,7 @@ module.exports = async ({win,evaluate,data}) => {
   assert.equal(await evaluate('steps[level]'),500000);
   await key('Escape'); await key('Enter');
   await waitFor('!document.querySelector("table").hidden',35);
+  await checkFocus(evaluate,'close');
   await snapshot('report');
   assert.equal(await evaluate('document.querySelectorAll("tbody tr").length'),3);
   await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{keyCode:461}))");

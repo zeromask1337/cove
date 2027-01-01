@@ -8,41 +8,29 @@ fn folder_focus(mut a: App) {
     else if a.net.folder.next >= 0 { "nextpage" } else { "up" }
 }
 
-fn go(mut a: App, group: str, picked: str) {
-    if group == "stars" && a.group != "stars" {
-        a.old_group = a.group.clone()
-        a.old_picked = a.picked.clone()
-    }
-    a.group = group.clone()
-    a.picked = picked.clone()
-    a.focus = "open"
-    refresh_list(mut a)
-}
-
 fn back(mut a: App) needs { Browser } {
     if viewing(a) {
         remember(mut a)
+        Browser.timer("advance",0)
         Browser.timer("slide",0)
         Browser.timer("hide",0)
         Browser.release()
         let id = current(a.viewer).id.clone()
         a.focus = a.viewer.origin.clone()
         a.viewer = Viewer {}
-        if a.network {
-            a.net.folder.picked = move id
-            if a.focus.starts_with("row-") { folder_focus(mut a) }
-            else { refresh_list(mut a) }
-        } else {
-            if a.focus == "open" || a.focus == "restart" { a.picked = move id }
-            refresh_list(mut a)
-        }
+        a.net.folder.picked = move id
+        if a.focus.starts_with("row-") { folder_focus(mut a) }
+        else { refresh_list(mut a) }
     } else if a.picker == "edit" {
         a.picker = "choose"
-        a.focus = "network"
+        a.focus = if a.helper == "" { "network" } else { "manual" }
     } else if a.picker != "" {
-        a.picker = ""
-        a.focus = "source"
-    } else if a.network {
+        if a.network {
+            cancel_discovery(mut a)
+            a.picker = ""
+            a.focus = "source"
+        }
+    } else {
         Browser.abort()
         let keep = a.net.pending && a.net.folder.loaded
         a.net.pending = false
@@ -50,19 +38,13 @@ fn back(mut a: App) needs { Browser } {
             if a.net.trail.len() == 0 {
                 a.network = false
                 a.picker = "choose"
-                a.focus = "network"
-                refresh_list(mut a)
+                a.focus = server_focus(mut a)
                 return
             }
             a.net.folder = a.net.trail.pop() ?? Folder {}
         }
         folder_focus(mut a)
-    } else if a.group == "stars" {
-        let group = a.old_group.clone()
-        let picked = a.old_picked.clone()
-        go(mut a,group,picked)
-    } else if a.group != "videos" { go(mut a,"videos","") }
-    else { a.focus = "open" }
+    }
 }
 
 fn choose(mut a: App, id: str) needs { Browser } {
@@ -75,28 +57,37 @@ fn choose(mut a: App, id: str) needs { Browser } {
         a.focus = "address"
         return
     }
-    if id == "demo" {
-        Browser.abort()
-        a.network = false
-        a.picker = ""
-        a.focus = "open"
-        refresh_list(mut a)
+    if id == "refresh" {
+        discover(mut a)
         return
     }
+    if id == "more-servers" {
+        a.discovery.start += SERVER_PAGE
+        if a.discovery.start >= a.discovery.servers.len() { a.discovery.start = 0 }
+        a.focus = "server-${a.discovery.start}"
+        return
+    }
+    if id.starts_with("server-") {
+        open_server(mut a,id)
+        return
+    }
+    cancel_discovery(mut a)
     if id == "mode" {
         a.mode = if a.mode == "description" { "control" } else { "description" }
         a.focus = "address"
         return
     }
-    if id == "network" && a.helper == "" {
+    if id == "manual" || (id == "network" && a.helper == "") {
         a.picker = "edit"
         a.focus = if a.address == "" { "address" } else { "connect" }
         return
     }
-    let mode = if a.helper != "" { "helper" } else { a.mode.clone() }
-    let path = if a.helper != "" { a.helper.clone() } else { a.address.trim() }
+    if id != "network" && id != "connect" { return }
+    let mode = if id == "network" { "helper" } else { a.mode.clone() }
+    let path = if id == "network" { a.helper.clone() } else { a.address.trim() }
     let url = result(Browser.url(path,""))
     if url == "" {
+        a.picker = "edit"
         a.invalid = true
         a.focus = "address"
         return
@@ -175,7 +166,7 @@ fn favorite(mut a: App) needs { Browser } {
     let change = if item.liked { "added to" } else { "removed from" }
     Browser.status("${item.title} $change favorites")
     if !viewing(a) {
-        if a.network && a.net.folder.group == "stars" { folder_focus(mut a) }
+        if a.net.folder.group == "stars" { folder_focus(mut a) }
         else { refresh_list(mut a) }
     }
 }
@@ -192,6 +183,10 @@ fn activate(mut a: App, id: str) needs { Browser } {
             back(mut a)
             return
         }
+        if video(a.viewer) && a.viewer.error == "" {
+            video_action(mut a,id)
+            return
+        }
         if id == "more" {
             a.viewer.quick = false
             a.focus = "toggle"
@@ -200,21 +195,8 @@ fn activate(mut a: App, id: str) needs { Browser } {
         if a.viewer.quick { a.focus = "quick" }
     } else if id == "source" {
         a.picker = "choose"
-        a.focus = "network"
-    } else if a.network { folder_action(mut a,id) }
-    else if id == "all" { back(mut a) }
-    else if id == "brand" { go(mut a,"videos","") }
-    else if id.starts_with("nav-") { go(mut a,id.strip_prefix("nav-") ?? "videos","") }
-    else if id == "page" {
-        let key = a.list[if a.index >= 6 { 0 } else { 6 }].id.clone()
-        go(mut a,"stars",key)
-    } else if id == "open" || id == "restart" {
-        let i = a.index
-        open_item(mut a,i,id == "restart")
-    } else if id.starts_with("file-") {
-        let i = find_id(a.list,id.strip_prefix("file-") ?? "")
-        if i >= 0 { open_item(mut a,i.to_u64(),false) }
-    }
+        a.focus = server_focus(mut a)
+    } else { folder_action(mut a,id) }
 }
 
 fn destination(a: App, dir: str) -> str {
@@ -227,30 +209,25 @@ fn destination(a: App, dir: str) -> str {
         let keys = a.rows[i]
         if !keys.contains(key) { continue }
         let j = keys.index_of(key) ?? 0
-        if !viewing(a) && a.picker == "" {
-            if !a.network {
-                if i == 1 && up { return "nav-${a.group}" }
-                if i == 1 && down && a.rows.len() > 2 { return a.rows[2][0].clone() }
-                if i == 2 && up { return "open" }
-            } else if !a.net.pending {
-                let f = a.net.folder
-                let picked = "row-${a.index}"
-                let first = if f.start > 0 { "prevpage" } else if f.next >= 0 { "nextpage" } else { "" }
-                if key == "up" && up { return "nav-${f.group}" }
-                if a.list.len() > 0 {
-                    if key == "up" && down { return picked }
-                    if key.starts_with("row-") {
-                        if dir == "left" { return "open" }
-                        if right && f.next >= 0 { return "nextpage" }
-                        if right || (down && a.index+1 == a.list.len()) {
-                            return if first == "" { picked } else { first }
-                        }
-                    } else if keys.contains("open") {
-                        if up { return "up" }
-                        if down { return if first == "" { picked } else { first } }
-                        if right && j+1 == keys.len() { return picked }
-                    } else if key.ends_with("page") && up { return picked }
-                }
+        if !viewing(a) && a.picker == "" && !a.net.pending {
+            let f = a.net.folder
+            let picked = "row-${a.index}"
+            let first = if f.start > 0 { "prevpage" } else if f.next >= 0 { "nextpage" } else { "" }
+            if key == "up" && up { return "nav-${f.group}" }
+            if a.list.len() > 0 {
+                if key == "up" && down { return picked }
+                if key.starts_with("row-") {
+                    if dir == "left" { return "open" }
+                    if right && f.next >= 0 { return "nextpage" }
+                    // Tab can focus a different row without changing the featured item.
+                    if right || (down && key == "row-${a.list.len()-1}") {
+                        return if first == "" { key.clone() } else { first }
+                    }
+                } else if keys.contains("open") {
+                    if up { return "up" }
+                    if down { return if first == "" { picked } else { first } }
+                    if right && j+1 == keys.len() { return picked }
+                } else if key.ends_with("page") && up { return picked }
             }
         }
         if up || down {
@@ -267,9 +244,11 @@ fn navigate(mut a: App, dir: str) -> bool needs { Browser } {
         if dir == "down" {
             a.viewer.quick = false
             a.focus = "toggle"
-        } else if dir != "up" {
+        } else if dir == "up" {
+            a.focus = "quick"
+        } else {
             let delta: i32 = if dir == "left" { -1 } else { 1 }
-            if video(a.viewer) { jump(mut a.viewer,delta) } else { adjacent(mut a,delta) }
+            adjacent(mut a,delta)
         }
         return true
     }
@@ -294,64 +273,125 @@ fn valid(a: App, key: str) -> bool {
     false
 }
 fn reveal(a: App) needs { Browser } {
-    if viewing(a) && a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" {
+    if viewing(a) && !video(a.viewer) && a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" {
         Browser.tools(true)
         Browser.timer("hide",2600)
     }
 }
 fn draw(mut a: App) needs { Browser } {
+    if a.picker == "choose" && a.discovery.state == "ready" { discover(mut a) }
     a.rows.clear()
     let css = "cinema"
     let html = if viewing(a) {
         css.push(" viewer")
         if a.viewer.error != "" { a.focus = "retry" }
-        if a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" { css.push(" sliding") }
-        viewer_ui(mut a.rows,a.viewer)
+        if video(a.viewer) { css.push(" movie") }
+        if !video(a.viewer) && a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" {
+            css.push(" sliding")
+            if a.focus != "quick" { css.push(" show-tools") }
+        }
+        viewer_ui(mut a.rows,a.viewer,a.autoplay)
     } else if a.picker != "" { picker_ui(mut a) }
-    else if a.network {
+    else {
         css.push(" directory")
         directory(mut a)
-    } else { cinema(mut a) }
+    }
     if !valid(a,a.focus) {
         a.focus = if valid(a,"open") { "open" } else { a.rows[0][0].clone() }
     }
-    Browser.render(css,html,a.focus,a.network || a.picker != "" || viewing(a) || a.group != "videos")
+    Browser.render(css,html,a.focus,a.network || a.picker == "edit")
     if viewing(a) && video(a.viewer) && a.viewer.error == "" {
-        progress(a.viewer)
-        reveal(a)
+        if a.viewer.tv.panel == "" && a.viewer.tv.countdown == 0 { progress(a.viewer) }
+        Browser.tools(!a.viewer.tv.hidden)
+        video_timer(a.viewer)
     }
+}
+
+fn go_back(mut a: App) needs { Browser } {
+    if viewing(a) && video(a.viewer) && video_back(mut a) { return }
+    back(mut a)
 }
 
 fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } {
     if name == "start" {
         a.helper = data.clone()
-        refresh_list(mut a)
+        if code == 1 { a.discovery.state = "ready" }
     } else if name == "input" {
         a.address = data.clone()
         return false
     } else if name == "hide" {
-        Browser.tools(false)
-        return false
-    } else if name == "pointermove" {
-        reveal(a)
-        return false
-    } else if name == "back" { back(mut a) }
-    else if name == "click" {
-        let key = if data == "" { a.focus.clone() } else { data.clone() }
-        if key == "address" {
-            a.focus = "address"
-            return false
+        if viewing(a) && video(a.viewer) {
+            a.viewer.tv.hidden = true
+            a.focus = "quick"
+            Browser.focus("quick")
         }
+        // Never hide a secondary action that OK would still activate.
+        if a.focus == "quick" { Browser.tools(false) }
+        return false
+    } else if name == "pointermove" || name == "focus" || (name == "click" && data == "address") {
+        if data != "" && data != a.focus && valid(a,data) {
+            a.focus = data.clone()
+            Browser.focus(data)
+        }
+        if viewing(a) && video(a.viewer) {
+            a.viewer.tv.hidden = false
+            Browser.tools(true)
+            video_timer(a.viewer)
+        } else { reveal(a) }
+        return false
+    } else if name == "back" { go_back(mut a) }
+    else if name == "click" {
+        if viewing(a) { a.viewer.tv.hidden = false }
+        let key = if data == "" { a.focus.clone() } else { data.clone() }
         activate(mut a,key)
     } else if name == "response" {
+        if a.discovery.state == "loading" {
+            discovered(mut a,code,data)
+            return true
+        }
         if !a.network || !a.net.pending { return false }
         let error = response(mut a.net,code,data)
         a.net.error = move error
         if a.picker != "" { return false }
         folder_focus(mut a)
     } else if viewing(a) {
-        if name == "hidden" {
-            if video(a.viewer) { pause(mut a.viewer) }
+        if name == "surface" && video(a.viewer) && a.viewer.error == "" {
+            a.viewer.tv.hidden = false
+            if a.viewer.tv.panel != "" { close_panel(mut a) }
+            else if a.viewer.tv.countdown > 0 { stop_countdown(mut a) }
+            else if a.viewer.tv.preview >= 0 { finish_seek(mut a,false) }
+            else {
+                a.focus = "quick"
+                video_action(mut a,"toggle")
+            }
+        } else if name == "advance" {
+            if a.viewer.tv.countdown == 0 { return false }
+            a.viewer.tv.countdown -= 1
+            if a.viewer.tv.countdown == 0 { adjacent(mut a,1) }
+            else {
+                Browser.countdown(a.viewer.tv.countdown)
+                Browser.timer("advance",1000)
+                return false
+            }
+        } else if name == "scrub" && video(a.viewer) && a.viewer.error == "" {
+            if a.viewer.tv.panel != "" || a.viewer.tv.countdown > 0 { return false }
+            let ms = (current(a.viewer).duration.to_i64()*code.to_i64()/1000000).to_i32()
+            let preview = a.viewer.tv.preview >= 0
+            if !preview && data != "start" { return false }
+            scrub(mut a,ms)
+            if data == "commit" { finish_seek(mut a,true) }
+            else if data == "cancel" { finish_seek(mut a,false) }
+            else if preview {
+                progress(a.viewer)
+                return false
+            }
+        } else if name == "hidden" {
+            if video(a.viewer) {
+                stop_countdown(mut a)
+                a.viewer.tv.preview = -1
+                a.viewer.tv.hidden = false
+                pause(mut a.viewer)
+            }
             a.viewer.sliding = false
             slide_timer(a.viewer)
         } else if name == "slide" {
@@ -359,8 +399,14 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         } else if name == "media" {
             if a.viewer.error != "" { return false }
             media_event(mut a.viewer,data)
+            if data == "ended" || (data == "seeked" && Browser.media("ended") != 0) {
+                end_video(mut a)
+                return true
+            }
+            if data == "waiting" { a.viewer.tv.hidden = false }
+            if data == "subtitle-error" { a.viewer.tv.warning = "Couldn’t load captions" }
             if data == "timeupdate" || data == "seeked" || data == "durationchange" {
-                progress(a.viewer)
+                if a.viewer.tv.panel == "" && a.viewer.tv.countdown == 0 { progress(a.viewer) }
                 return false
             }
         }
@@ -379,12 +425,39 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
         else if key == "ArrowDown" || code == 40 { "down" } else { "" }
     reveal(a)
     if target == "address" && !enter_key && !is_back && dir != "down" { return false }
+    if viewing(a) && video(a.viewer) && a.viewer.error == "" && !is_back && key != "Backspace" {
+        let id = media_key(key,code)
+        if dir == "" && id == "" && !enter_key && key != " " { return false }
+        let scan = id == "jumpback" || id == "jumpforward"
+        if repeated && dir == "" && !scan { return true }
+        a.viewer.tv.hidden = false
+        if dir != "" || scan {
+            let preview = a.viewer.tv.preview >= 0
+            let panel = a.viewer.tv.panel.clone()
+            if scan { media_command(mut a,id,repeated) }
+            else { video_move(mut a,dir,repeated) }
+            if (!scan || preview) && panel == a.viewer.tv.panel && preview == (a.viewer.tv.preview >= 0) {
+                Browser.tools(true)
+                Browser.focus(a.focus)
+                if preview { progress(a.viewer) }
+                video_timer(a.viewer)
+                return true
+            }
+        }
+        else if id != "" { media_command(mut a,id,false) }
+        else {
+            let focused = a.focus.clone()
+            activate(mut a,focused)
+        }
+        draw(mut a)
+        return true
+    }
     if dir != "" {
         if navigate(mut a,dir) { draw(mut a) }
         return true
     }
     if is_back || key == "Backspace" {
-        if !repeated { back(mut a) }
+        if !repeated { go_back(mut a) }
     } else if enter_key || key == " " {
         let id = if target == "address" { "connect" } else if target == "" { a.focus.clone() } else { target.clone() }
         if !repeated { activate(mut a,id) }
