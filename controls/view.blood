@@ -229,13 +229,17 @@ fn directory(mut a: App) -> str {
         let t = a.list[a.index]
         let label = if t.kind == "folder" { "Folder" } else if resume(t) { "Continue watching" } else { t.kind.clone() }
         let detail = specs([info(t),t.quality.clone(),left(t)])
-        out = "<div class='scene network-art'>${image(t.poster)}</div>$out"
+        out = "<div class='scene network-art' aria-hidden='true'></div>$out"
         out.push("<section class='feature'><div class='kicker'>${icon(t.kind)}$label</div><h1 dir='auto'>${escape(t.title)}</h1>$detail<div class='actions'>${actions(t)}</div></section>")
-        out.push("<section class='listing' aria-label='Folder contents'>")
+        let source = if n.control == "" { n.base.clone() } else { n.control.clone() }
+        out.push("<section class='listing' aria-label='Folder contents' data-server='${escape(n.server)}' data-mode='${escape(n.mode)}' data-source='${escape(source)}' data-address='${escape(n.url)}'>")
         for i in 0..a.list.len() {
             let item = a.list[i]
             let css = if i == a.index { "entry selected" } else { "entry" }
-            let body = "${icon(item.kind)}<strong dir='auto'>${escape(item.title)}</strong><span>${info(item)}</span>"
+            let tile = if item.kind == "folder" { "<div class='folder-icon'>${icon(item.kind)}</div>" } else {
+                "<div class='preview' aria-hidden='true' data-id='${escape(item.id)}' data-kind='${item.kind}' data-src='${escape(item.src)}' data-poster='${escape(item.poster)}' data-revision='${escape(item.revision)}'>${icon(item.kind)}</div>"
+            }
+            let body = "$tile<strong dir='auto'>${escape(item.title)}</strong><span>${info(item)}</span>"
             out.push(button("row-$i",body,css,item.title))
             a.rows.push(row(["row-$i"]))
         }

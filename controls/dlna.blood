@@ -103,6 +103,7 @@ struct Resource {
     kind: str = ""
     src: str = ""
     thumb: bool = false
+    bytes: str = ""
     quality: str = ""
     area: u64 = 0
     duration: i32 = 0
@@ -116,7 +117,7 @@ fn resource(node: i32, base: str) -> Resource needs { Browser } {
     if mime.starts_with("audio/") || mime.starts_with("text/") { return Resource {} }
     let src = resolve(field(node,""),base)
     let kind = if mime.starts_with("video/") { "video" } else if mime.starts_with("image/") { "photo" } else { "" }
-    let r = Resource { kind, src, thumb: protocol.contains("_tn"), duration: clock_ms(field(node,"duration")) }
+    let r = Resource { kind, src, bytes: field(node,"size"), thumb: protocol.contains("_tn"), duration: clock_ms(field(node,"duration")) }
     let size = std.text.ascii_lower_str(field(node,"resolution")).split("x")
     if size.len() == 2 {
         let w = number(size[0])
@@ -135,7 +136,7 @@ fn better(r: Resource, best: Resource, kind: str) -> bool {
     if r.kind != best.kind { return r.kind != "" }
     kind == "photo" && r.area > best.area
 }
-fn entry(node: i32, base: str) -> Item needs { Browser } {
+fn entry(node: i32, base: str, update: str) -> Item needs { Browser } {
     let id = field(node,"id")
     if id == "" { return Item {} }
     let title = value(node,"title")
@@ -169,11 +170,19 @@ fn entry(node: i32, base: str) -> Item needs { Browser } {
     if kind == "" { kind = move inferred }
     if kind == "" { return Item {} }
     let best = Resource {}
-    for r in move resources { if better(r,best,kind) { best = move r } }
+    let small = Resource {}
+    for r in move resources {
+        if r.kind == "photo" && r.area > 0 && r.area <= 307200 && (small.src == "" || r.area > small.area) {
+            small = r.clone()
+        }
+        if better(r,best,kind) { best = move r }
+    }
     if best.src == "" { return Item {} }
     let description = if kind == "video" { value(node,"description") } else { "Network photo" }
     if description == "" { description = value(node,"longDescription") }
-    Item { id, title, kind, description, subtitles, poster, src: best.src, quality: best.quality, duration: best.duration }
+    if poster == "" && small.src != best.src { poster = small.src.clone() }
+    let revision = std.json.encode([update.clone(),value(node,"date"),best.bytes.clone(),best.quality.clone(),"${best.duration}",title.clone()].to_vec())
+    Item { id, title, kind, description, subtitles, poster, revision, src: best.src, quality: best.quality, duration: best.duration }
 }
 
 fn accept_page(mut n: Network, move items: Vec<Item>, returned: i64, total: i64) {
@@ -222,6 +231,7 @@ fn page(mut n: Network, root: i32) -> str needs { Browser } {
         }
     }
     if didl != 0 && field(didl,"#") != "DIDL-Lite" { return "Invalid media directory." }
+    let update = value(response,"UpdateID")
     let items = Vec.new<Item>()
     let count: i64 = 0
     let i: i32 = 0
@@ -233,7 +243,7 @@ fn page(mut n: Network, root: i32) -> str needs { Browser } {
         if tag != "item" && tag != "container" { continue }
         count += 1
         if count > returned { return INVALID_PAGE }
-        let item = entry(node,n.base)
+        let item = entry(node,n.base,update)
         if item.kind != "" { items.push(move item) }
     }
     if count != returned { return INVALID_PAGE }

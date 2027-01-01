@@ -1,4 +1,5 @@
 'use strict';
+const {libraryPreviews}=require('./previews.cjs');
 // Browser primitives shared by the generated bindings and the optional HTTP host.
 // The generator inlines these functions. Keep all state transitions in Blood.
 async function readText(response,limit=2097152) {
@@ -33,6 +34,7 @@ function options(body,mime,header,value) {
 
 function primitives(screen,ui,send) {
   let media, request, playId=0;
+  const previews=ui && libraryPreviews(ui);
   const subtitles=new Map();
   function tracks(kind) {
     if (kind==='audio') return Array.from(media.audioTracks||[]);
@@ -119,6 +121,7 @@ function primitives(screen,ui,send) {
       const top=ui.querySelector(details)?.scrollTop;
       screen.className=css;
       ui.innerHTML=html;
+      previews.refresh();
       fit(ui.querySelector('.feature h1,.viewerinfo h1'));
       if (media instanceof HTMLImageElement) ui.querySelector('.viewpicture')?.append(media);
       focus(key);
@@ -285,17 +288,22 @@ function primitives(screen,ui,send) {
     async request(url,body,mime,header,value,limit,ms) {
       const controller=request=new AbortController();
       const timer=setTimeout(()=>controller.abort(),ms);
-      let status, text='';
+      let status, pairs, text='';
       try {
         const res=await fetch(url,{...options(body,mime,header,value),signal:controller.signal,
           credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
         text=await readText(res,limit);
         status=res.status;
+        if (url==='/browse') pairs=res.headers.get('X-Cove-Previews');
       } catch (error) {
         status=controller.signal.aborted?-1:error instanceof RangeError?-2:0;
       } finally { clearTimeout(timer); }
       if (request!==controller) return;
       request=null;
+      if (pairs) {
+        try { previews.register(JSON.parse(body).server,pairs); }
+        catch { /* Missing preview handles do not affect the catalog. */ }
+      }
       try { send('response',text,status); } finally { nodes.length=1; }
     }
   };
@@ -337,7 +345,7 @@ async function browser(bind) {
     drag=null;
   });
   screen.addEventListener('input',e=>send('input',e.target.value));
-  screen.addEventListener('error',e=>{ if (e.target.closest?.('.network-art')) e.target.remove(); },true);
+  screen.addEventListener('error',e=>{ if (e.target.closest?.('.network-art,.preview')) e.target.remove(); },true);
   screen.addEventListener('click',e=>{
     const id=action(e);
     if (id) send('click',id);

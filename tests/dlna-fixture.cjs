@@ -18,13 +18,15 @@ const resource = (path,mime,extra='',profile='*')=>
   `<res protocolInfo="http-get:*:${mime}:${profile}" ${extra}>${xml(path)}</res>`;
 const thumb = resource('/media/thumbnail','image/jpeg','resolution="80x80"','DLNA.ORG_PN=JPEG_TN');
 const photo = (id,title,path)=>item(id,title,'imageItem.photo',
-  thumb+resource(path,'image/webp','resolution="1600x1080"'));
+  (id==='one'?'<upnp:albumArtURI>/media/lake.webp?cover</upnp:albumArtURI>':
+    id==='two'?'':thumb)+resource(path,'image/webp','resolution="1600x1080"'));
 const audio = item('audio','Sound','audioItem.musicTrack',resource('/music.mp3','audio/mpeg')+thumb);
 const description = id=>id==='second'?'':id==='first'?
   '<dc:description>Waves &amp; sky\n'+('A quiet evening on the shore. '.repeat(60))+'&lt;end&gt;</dc:description>':
   '<upnp:longDescription>Waves &amp; sky</upnp:longDescription>';
 const movie = (id,extra='')=>item(id,'Twin <clip> & "waves"','videoItem.movie',
-  description(id)+thumb+resource('/captions.vtt','text/vtt')+resource('/media/sunset.webm?id='+id+'&part=1','video/webm',extra));
+  description(id)+
+  (id==='second'?resource('/media/trees.webp?thumb','image/webp','resolution="120x80"','DLNA.ORG_PN=JPEG_TN'):thumb)+resource('/captions.vtt','text/vtt')+resource('/media/sunset.webm?id='+id+'&part=1','video/webm',extra));
 const tree = new Map([
   ['0',[folder('music','Music'),folder(rootFolder,'Browse Folders',9),folder('video','Video'),folder('unknown','Unknown total')]],
   [rootFolder,[folder('empty','Empty',0),folder('slow','Slow'),audio,
@@ -108,6 +110,11 @@ function fixture() {
         <TotalMatches>${id==='unknown'?0:children.length}</TotalMatches><UpdateID>11</UpdateID></u:BrowseResponse>`);
       if(id==='slow') await new Promise(resolve=>setTimeout(resolve,850));
       return send(200,response);
+    }
+    if(path.startsWith('/media/') && path!=='/media/retry.webp'){
+      res.setHeader('Access-Control-Allow-Origin','*');
+      res.setHeader('Access-Control-Allow-Headers','range');
+      if(req.method==='OPTIONS') return send(204,'');
     }
     if(req.method==='GET' && path.startsWith('/media/')){
       media.push({url:req.url,range:req.headers.range});
