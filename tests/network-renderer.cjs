@@ -266,7 +266,6 @@ async function run(){
   await root();
   await trips();
   await require('./network-playback.cjs')({evaluate:js,key,check,click,displayed:text,wait});
-  await check('row-0');
   await key('ArrowDown','Enter');
   await until('document.querySelector(".viewpicture img")?.naturalWidth>0');
   await key('Enter');

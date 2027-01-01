@@ -115,9 +115,7 @@ module.exports = async ({evaluate,key,check,click,displayed,wait}) => {
   await until('end of clip',v=>v.ended && v.paused && v.elapsed && seconds(v.elapsed)===36);
   await key('Enter'); await playing(0);
   const at=await pause();
-  await jump('ArrowRight',at+10);
-  await jump('ArrowRight',at+20);
-  await jump('ArrowRight',at+30);
+  for(let target=at+10;target<36;target+=10) await jump('ArrowRight',target);
   await jump('ArrowRight',36);
   await click('more'); await click('fromstart');
   await playing(0);

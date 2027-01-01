@@ -138,11 +138,10 @@ fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer) -> str needs { Browser } {
         tools.push(heart(t))
         rows.push(move keys)
     }
-    let info = if t.description != "" && t.filename != "" { "${t.description} · ${t.filename}" } else { "${t.description}${t.filename}" }
     let scale = if v.rotation%180 == 0 { v.zoom*10 } else { v.zoom*57/10 }
     let zoom = "${scale/1000}.${(scale/100)%10}${pad(scale%100)}"
     let out = "<div class='viewpicture' style='--angle:${v.rotation}deg;--zoom:$zoom'></div>"
-    out.push("<div class='viewerinfo'><div><div class='kicker'>${escape(info)}</div><h1>$title</h1></div><span>${v.index+1} / ${v.sequence.len()}</span></div>")
+    out.push("<div class='viewerinfo'><div><div class='kicker'>${escape(t.description)}</div><h1>$title</h1></div><span>${v.index+1} / ${v.sequence.len()}</span></div>")
     out.push("<section class='transport'><p class='notice' role='status'>${escape(v.notice)}</p>")
     if movie { out.push("<div class='timebar'><span id='elapsed'></span><div class='line'><i></i></div><span id='duration'></span></div>") }
     "$out<div class='actions'>$tools</div></section>"
@@ -179,7 +178,7 @@ fn picker_ui(mut a: App) -> str {
         out.push(choice(key,"network","Connect manually","Enter a DLNA server address",false))
         if a.network {
             a.rows.push(row(["cancel"]))
-            let label = if a.net.folder.loaded { "Back to library" } else { "Back" }
+            let label = if a.net.folder.loaded && !a.net.pending { "Back to library" } else { "Back" }
             out.push("<div class='actions'>${btn("cancel","${icon("back")}$label","ghost")}</div>")
         }
     }
@@ -226,7 +225,7 @@ fn directory(mut a: App) -> str {
     }
     out.push("<div class='directory-path'>$up<strong dir='auto'>$crumb</strong><span>$range</span></div>")
     if a.list.len() == 0 {
-        let message = if stars { "No network favorites yet" }
+        let message = if stars { "No favorites yet" }
             else if f.returned == 0 && f.start > 0 { "End of this folder" }
             else if f.returned == 0 { "This folder is empty" }
             else if filtered { "No ${f.group} on this page" } else { "No videos, photos or folders on this page" }
