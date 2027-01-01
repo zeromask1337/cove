@@ -386,16 +386,24 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
             if a.viewer.tv.panel != "" { close_panel(mut a) }
             else if a.viewer.tv.countdown > 0 { stop_countdown(mut a) }
             else if a.viewer.tv.preview >= 0 { finish_seek(mut a,false) }
-            else { video_action(mut a,"toggle") }
+            else {
+                a.focus = "quick"
+                video_action(mut a,"toggle")
+            }
         } else if name == "advance" {
             if a.viewer.tv.countdown == 0 { return false }
             a.viewer.tv.countdown -= 1
             if a.viewer.tv.countdown == 0 { adjacent(mut a,1) }
-            else { Browser.timer("advance",1000) }
+            else {
+                Browser.countdown(a.viewer.tv.countdown)
+                Browser.timer("advance",1000)
+                return false
+            }
         } else if name == "scrub" && video(a.viewer) && a.viewer.error == "" {
             if a.viewer.tv.panel != "" || a.viewer.tv.countdown > 0 { return false }
             let ms = (current(a.viewer).duration.to_i64()*code.to_i64()/1000000).to_i32()
             let preview = a.viewer.tv.preview >= 0
+            if !preview && data != "start" { return false }
             scrub(mut a,ms)
             if data == "commit" { finish_seek(mut a,true) }
             else if data == "cancel" { finish_seek(mut a,false) }
@@ -417,7 +425,10 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         } else if name == "media" {
             if a.viewer.error != "" { return false }
             media_event(mut a.viewer,data)
-            if data == "ended" { end_video(mut a) }
+            if data == "ended" || (data == "seeked" && Browser.media("ended") != 0) {
+                end_video(mut a)
+                return true
+            }
             if data == "waiting" { a.viewer.tv.hidden = false }
             if data == "subtitle-error" { a.viewer.tv.warning = "Couldn’t load captions" }
             if data == "timeupdate" || data == "seeked" || data == "durationchange" {
@@ -442,7 +453,7 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
     if target == "address" && !enter_key && !is_back && dir != "down" { return false }
     if viewing(a) && video(a.viewer) && a.viewer.error == "" && !is_back && key != "Backspace" {
         let id = media_key(key,code)
-        if dir == "" && id == "" && !enter_key { return false }
+        if dir == "" && id == "" && !enter_key && key != " " { return false }
         a.viewer.tv.hidden = false
         if id != "" { media_command(mut a,id,repeated) }
         else if dir != "" {

@@ -4,6 +4,7 @@ namespace cove
 // Variable-length host results are copied before the next browser call.
 extern service Browser {
     fn render(css: [u8], html: [u8], focus: [u8], history: bool) = "web_render"
+    fn countdown(seconds: i32) = "web_countdown"
     fn scroll_details(direction: i32) = "web_scroll_details"
     fn focus(key: [u8]) = "web_focus"
     fn status(text: [u8]) = "web_status"

@@ -61,6 +61,8 @@ fn stop_countdown(mut a: App) needs { Browser } {
 
 fn end_video(mut a: App) needs { Browser } {
     if a.viewer.tv.paused || a.viewer.tv.preview >= 0 || Browser.media("ended") == 0 { return }
+    // A seek to the end can deliver both seeked and ended. Consume it once.
+    a.viewer.tv.paused = true
     if a.viewer.tv.loop_one {
         transport(mut a.viewer,"fromstart")
         return
@@ -121,7 +123,7 @@ fn video_action(mut a: App, id: str) needs { Browser } {
         a.focus = match id {
             "settings" => "speed",
             "speed" => "rate-${Browser.media("speed")}",
-            "audio" => "sound-${Browser.media("audioIndex")}",
+            "audio" => if Browser.media("audioIndex") < 0 { "sound-0" } else { "sound-${Browser.media("audioIndex")}" },
             "captions" => "cc-${Browser.media("captionIndex")+1}",
             "queue" => if has_next(a.viewer) { "watch-${a.viewer.index+1}" } else { "watch-0" },
             _ => "panel-back"
@@ -143,7 +145,6 @@ fn video_action(mut a: App, id: str) needs { Browser } {
         skip(mut a,if id == "jumpback" { -1 } else { 1 },false)
     } else {
         transport(mut a.viewer,id)
-        a.focus = "quick"
     }
 }
 
@@ -170,7 +171,7 @@ fn video_move(mut a: App, dir: str, held: bool) needs { Browser } {
 fn media_key(key: str, code: i32) -> str {
     if key == "MediaPlay" || code == 415 { return "play" }
     if key == "MediaPause" || code == 19 { return "pause" }
-    if key == "MediaPlayPause" || code == 179 || key == " " { return "toggle" }
+    if key == "MediaPlayPause" || code == 179 { return "toggle" }
     if key == "MediaStop" || code == 413 || code == 178 { return "leave" }
     if key == "MediaRewind" || code == 412 { return "jumpback" }
     if key == "MediaFastForward" || code == 417 { return "jumpforward" }

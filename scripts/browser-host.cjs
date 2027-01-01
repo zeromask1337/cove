@@ -89,16 +89,25 @@ function primitives(screen,ui,assets,send) {
   }
   return {
     focus,
+    countdown(seconds) {
+      // Keep the pressed Cancel/Play now button mounted across timer ticks.
+      ui.querySelector('.upnext .kicker span').textContent=seconds;
+    },
     scroll_details(direction) {
-      const body=ui.querySelector('.panel section');
-      body.scrollTop+=direction*Math.floor(body.clientHeight*0.8);
+      const body=ui.querySelector('.details-body');
+      if (body) body.scrollTop+=direction*Math.floor(body.clientHeight*0.8);
     },
     render(css,html,key,back) {
+      const scroll=ui.querySelector('.details-body')?.scrollTop;
       screen.className=css;
       ui.innerHTML=html.replace(/src='(media\/[\w.-]+)'/g,(_,src)=>"src='"+mediaURL(src)+"'");
       fit(ui.querySelector('.feature h1,.viewerinfo h1'));
       if (media instanceof HTMLImageElement) ui.querySelector('.viewpicture')?.append(media);
       focus(key);
+      if (scroll) {
+        const details=ui.querySelector('.details-body');
+        if (details) details.scrollTop=scroll;
+      }
       if (back && location.protocol.startsWith('http') && !history.state?.cove) history.pushState({cove:true},'');
     },
     status(text) { document.getElementById('status').textContent=text; },
@@ -234,7 +243,8 @@ function primitives(screen,ui,assets,send) {
       return media[key];
     },
     seek(ms) {
-      const t=Math.min(ms/1000,media.duration);
+      // A duration rounded down to whole milliseconds must still reach EOF.
+      const t=ms>=Math.round(media.duration*1000)?media.duration:ms/1000;
       const ranges=media.seekable;
       for (let i=0;i<ranges.length;i++) {
         if (t<ranges.start(i) || t>ranges.end(i)) continue;
@@ -296,7 +306,7 @@ async function browser(bind,assets) {
     e.preventDefault();
     const {left,width}=bar.getBoundingClientRect();
     drag={left,width,id:e.pointerId};
-    position(e,'preview');
+    position(e,'start');
   });
   window.addEventListener('pointermove',e=>{
     if (!drag) send('pointermove');
@@ -326,10 +336,12 @@ async function browser(bind,assets) {
     else if (e.target instanceof HTMLVideoElement) send('surface');
   });
   document.addEventListener('keydown',e=>{
-    if (drag && (['Escape','Backspace','GoBack','Enter'].includes(e.key) || e.keyCode===461)) drag=null;
-    if (!e.metaKey && !e.altKey && !e.ctrlKey && api.keydown(e.key,action(e),e.keyCode+(e.repeat?65536:0))) e.preventDefault();
+    if (!e.metaKey && !e.altKey && !e.ctrlKey && api.keydown(e.key,action(e),e.keyCode+(e.repeat?65536:0))) {
+      drag=null;
+      e.preventDefault();
+    }
   });
-  window.addEventListener('popstate',()=>{ if (!history.state?.cove) send('back'); });
+  window.addEventListener('popstate',()=>{ if (!history.state?.cove) { drag=null; send('back'); } });
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) { drag=null; send('hidden'); } });
   send('start',document.querySelector('meta[name=cove-control]')?.content || '');
 }
