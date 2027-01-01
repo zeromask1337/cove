@@ -81,11 +81,11 @@ async function run(){
     await key('Enter');
     await check('row-0');
     assert.equal(await text('.feature h1'),'Empty');
-    assert.match(await text('.directory-path span'),/1–3 of 9/);
+    assert.equal(await text('.directory-path span'),'1 of 4');
   }
   async function trips(){
-    await key('ArrowRight','Enter');
-    await check('row-0');
+    await key('ArrowDown','ArrowDown');
+    await check('row-2');
     assert.equal(await text('.feature h1'),'Retry here');
     await key('ArrowDown','Enter');
     await check('row-0');
@@ -105,8 +105,7 @@ async function run(){
     assert.match(frame,/^blob:/);
     assert.equal(await js(hero+'.src'),frame);
     assert.notEqual(await js(row(3)+'.src'),frame);
-    assert.equal(await js(row(2)),null); // No original until selection settles.
-    assert.equal(await js(row(5)),null);
+    await until(row(2)+'?.naturalWidth>0'); // Unselected original, no artwork.
     await shot('previews');
     await key('ArrowDown','ArrowDown');
     await until(row(2)+'?.naturalWidth>0');
@@ -330,6 +329,7 @@ async function run(){
   await key('Enter');
   await check('row-1');
   assert.match(await text('.directory-path strong'),/Keenetic & TV/);
+  assert.equal(await js('getComputedStyle(document.querySelector(".source .scan")).animationName'),'scan');
   await click('source');
   await check('server-3');
   await shot('current');
@@ -353,7 +353,42 @@ async function run(){
   assert.equal(await text('.feature h1'),'Empty');
   await trips();
   const discoveredFrame=await previews(true);
-  await key('Back','Back','Back');
+  await key('Back','Back');
+  await check('row-1');
+  await until('!document.querySelector("#ui[data-scanning]")');
+  // The unvisited branch is complete, including a cycle and a short final
+  // response. No Browse (even a background request) during cached navigation.
+  const browses=()=>js("performance.getEntriesByName(location.origin+'/browse').length");
+  const count=await browses();
+  await click('row-2');
+  await check('row-0');
+  assert.equal(await text('.directory-path span'),'1 of 25');
+  assert.equal(await js('document.querySelectorAll(".entry").length'),7);
+  assert.ok(await js('!document.querySelector(".pages,[data-action=nextpage],[data-action=prevpage]")'));
+  await js('document.querySelector(".listing").dispatchEvent(new WheelEvent("wheel",{bubbles:true,deltaY:1}))');
+  await check('row-1');
+  await key(...Array(4).fill('ArrowDown'),'Enter');
+  await until('document.querySelector("video")?.readyState>=2');
+  await click('next');
+  await until('document.querySelector("video")?.src.includes("clip7")');
+  await click('leave');
+  await check('row-7');
+  await click('nav-videos');
+  await check('row-1');
+  await click('nav-folders');
+  await check('row-7');
+  await key('ArrowUp','Enter','ArrowRight','Back');
+  await check('row-8');
+  await key(...Array(16).fill('ArrowDown'));
+  await check('row-24');
+  await shot('continuous');
+  await key('Enter');
+  await check('row-0');
+  assert.equal(await text('.feature h1'),'Cycle');
+  await key('Back');
+  await check('row-24');
+  assert.equal(await browses(),count);
+  await key('Back','Back');
   await check('server-3');
   await key('ArrowDown');
   await check('network');
@@ -383,11 +418,28 @@ async function run(){
   await key('ArrowUp'); await check('address');
   await enterAddress('file:///not-a-server');
   assert.match(await text('[role=alert]'),/HTTP/);
+  // Delay the second batch to prove the first three objects are never
+  // published as a partial folder. The same request can be promoted in flight.
+  await js(`(()=>{
+    const fetch=window.fetch;
+    window.fetch=(url,options)=>{
+      if (!options.body?.includes('<StartingIndex>3</StartingIndex>')) return fetch(url,options);
+      window.fetch=fetch;
+      return new Promise(resolve=>{window.finishBatch=()=>resolve(fetch(url,options));});
+    };
+  })()`);
   await enterAddress(server+'/device.xml');
-  await root();
+  await check('row-1');
+  await until('!!window.finishBatch');
+  await key('Enter');
+  await check('up');
+  assert.equal(await js('document.querySelectorAll(".entry").length'),0);
+  await js('window.finishBatch()');
+  await check('row-0');
+  assert.equal(await text('.directory-path span'),'1 of 4');
   assert.match(await text('.directory-path strong'),/Keenetic & TV/);
   await key('Enter');
-  await until('document.querySelector("[role=status]").innerText.includes("empty")');
+  await until('document.querySelector("h1[role=status]").innerText.includes("empty")');
   await key('Back','ArrowDown','Enter');
   assert.match(await contents(),/Loading folder/);
   await key('Back');
@@ -395,8 +447,9 @@ async function run(){
   await wait(960);
   assert.equal(await text('.feature h1'),'Slow');
 
-  // Fail a page request, then hold the retry until after Back. Both requests
-  // must use the server's offset of three and the old row must survive.
+  // The scanner skips a failed branch. A foreground failure can be retried
+  // and Back aborts that request even if the late response ignores the signal.
+  await until('!document.querySelector("#ui[data-scanning]")');
   await js(`(()=>{
     const fetch=window.fetch;
     window.offsets=[];
@@ -409,38 +462,28 @@ async function run(){
       return new Promise(resolve=>{window.finishRetry=()=>resolve(new Response('invalid'));});
     };
   })()`);
-  await key('ArrowRight','Enter');
+  await key('Back','ArrowUp','Enter');
   await check('browse-retry');
+  await shot('error');
   await key('Enter');
   await check('up');
   await key('Back');
-  assert.deepEqual(await js('window.offsets'),['3','3']);
+  assert.deepEqual(await js('window.offsets'),['0','0']);
   assert.ok(await js('window.retrySignal.aborted'));
   await js('window.finishRetry()');
-  await check('row-1');
-  assert.equal(await text('.feature h1'),'Slow');
-  await key('ArrowRight','Enter');
   await check('row-0');
   await key('Enter');
   await check('browse-retry');
   assert.match(await text('[role=alert]'),/no longer/);
-  await shot('error');
-  await key('Enter');
-  await until('document.querySelector("[role=status]").innerText.includes("empty")');
-  await key('Back','ArrowRight','Enter');
-  await until('document.querySelector("[role=status]").innerText.includes("No videos")');
-  await click('prevpage');
+  await key('Back','ArrowDown','Enter');
   await check('row-0');
-  await key('ArrowDown','Enter');
-  await check('row-0');
-  assert.equal(await text('.feature h1'),'Twin <clip> & "waves"');
+  await trips();
   const manualFrame=await previews(false);
   assert.notEqual(manualFrame,discoveredFrame); // Same object and URLs, different source.
   await key('Back','Enter');
   await check('row-0');
   assert.equal(await js('document.querySelector(".network-art img").src'),manualFrame);
-  // A rescan reuses object IDs and URLs. Hold the photo response past
-  // a focus change and check that it cannot overwrite the new backdrop.
+  // Reload the root with a new UpdateID and hold a photo past a filter change.
   await key('Back');
   await js(`(()=>{
     const fetch=window.fetch;
@@ -459,19 +502,21 @@ async function run(){
       return fetch(url,options);
     };
   })()`);
-  await key('Enter');
-  await check('row-0');
+  await click('brand');
+  await root();
+  await trips();
   await until('document.querySelector(".network-art img")?.naturalWidth===640');
   const updatedFrame=await js('document.querySelector(".network-art img").src');
   assert.notEqual(updatedFrame,manualFrame);
   await key('ArrowDown','ArrowDown');
   await until('!!window.finishPhoto');
   await key('ArrowUp','ArrowUp');
+  await click('nav-videos');
   assert.ok(await js('window.photoSignal.aborted'));
   await js('window.finishPhoto()');
   await shot('trips');
   assert.equal(await js('document.querySelector(".network-art img").src'),updatedFrame);
-  assert.equal(await js('document.querySelector("[data-action=row-2] img")'),null);
+  await click('nav-folders');
   await js('document.querySelector("[data-action=row-5]").focus()');
   await key('ArrowDown'); await check('row-5');
   await key('ArrowLeft'); await check('open');
@@ -528,9 +573,9 @@ async function run(){
   assert.equal(await js('document.querySelectorAll(".entry").length'),3);
   await click('nav-folders');
   await key('Back');
-  await check('row-1');
+  await check('row-3');
   assert.equal(await text('.feature h1'),'Trips & family');
-  assert.match(await text('.directory-path span'),/4–6 of 9/);
+  assert.equal(await text('.directory-path span'),'4 of 4');
   await key('Back');
   await check('row-1');
   await click('source');
@@ -540,7 +585,7 @@ async function run(){
   await key('Back');
   await check('network');
   assert.equal(await text('h1'),'Choose a source');
-  console.log('Direct SOAP, nested folders, Back, paging, photo retry, duplicate titles and HTTP video passed.');
+  console.log('Direct SOAP, nested folders, Back, scrolling, photo retry, duplicate titles and HTTP video passed.');
 
   // Check parsing through the real source picker and Blood's rendered state.
   for (const [path,message] of [['/upnp/invalid',/invalid XML/],['/upnp/other',/No ContentDirectory/]]) {
@@ -557,8 +602,8 @@ async function run(){
   await check('row-1');
   await click('row-3');
   await check('row-0');
-  assert.equal(await text('.directory-path span'),'1–1');
-  assert.ok(await js('!!document.querySelector("[data-action=nextpage]")'));
+  assert.equal(await text('.directory-path span'),'1 of 1');
+  assert.ok(await js('!document.querySelector("[data-action=nextpage]")'));
   await key('Back','Back');
   await check('network');
   await key('Enter');
@@ -601,7 +646,7 @@ async function run(){
   await click('nav-stars');
   assert.equal(await js('document.querySelectorAll(".entry").length'),2);
   await key('Back','Back');
-  await check('row-1');
+  await check('row-3');
   assert.deepEqual(outside,[]);
   console.log('CORS-blocked control endpoint works via the fixed helper. Media reached the player directly.');
 }

@@ -1,0 +1,125 @@
+namespace cove
+
+// One Browse in flight. Opening the folder currently being scanned promotes
+// that job. Opening a different uncached folder takes priority over the queue.
+struct Listing {
+    id: str = ""
+    entries: Vec<Item> = Vec.new<Item>()
+    offset: i64 = 0
+    bytes: u64 = 0
+    complete: bool = false
+    from_queue: bool = false
+    first: Set<str> = Set.new<str>()
+}
+
+struct Catalog {
+    job: Listing = Listing {}
+    queue: Vec<str> = Vec.new<str>()
+    cursor: u64 = 0
+    visited: Set<str> = Set.new<str>()
+    queued: Set<str> = Set.new<str>()
+    ids: u64 = 0
+    cache: Map<str,Listing> = Map.new<str,Listing>()
+    bytes: u64 = 0
+}
+
+fn enqueue(mut c: Catalog, id: str) {
+    if id == "" || id.len() > 4096 || c.queued.len() >= 32768 || c.ids+id.len() > 2097152 { return }
+    if c.queued.insert(id.clone()) {
+        c.ids += id.len()
+        c.queue.push(id.clone())
+    }
+}
+
+fn scan_next(mut n: Network) needs { Browser } {
+    if n.catalog.job.id != "" { return }
+    while n.catalog.cursor < n.catalog.queue.len() {
+        let id = n.catalog.queue[n.catalog.cursor].clone()
+        n.catalog.cursor += 1
+        if n.catalog.visited.contains(id) { continue }
+        n.catalog.job = Listing { id, from_queue: true }
+        Browser.scanning(true)
+        send(n)
+        return
+    }
+    Browser.scanning(false)
+}
+
+fn interrupt(mut n: Network) needs { Browser } {
+    Browser.abort()
+    let job = std.mem.replace(mut n.catalog.job,Listing {})
+    // A promoted background job still owns its queue slot until it finishes.
+    if job.from_queue { n.catalog.cursor -= 1 }
+}
+
+fn open_folder(mut n: Network) needs { Browser } {
+    n.error = ""
+    let id = n.folder.id.clone()
+    if n.catalog.cache.contains(id) {
+        let hit = n.catalog.cache.get(id) ?? Listing {}
+        publish(mut n,move hit)
+        scan_next(mut n)
+        return
+    }
+    if n.catalog.job.id != id {
+        interrupt(mut n)
+        n.catalog.job = Listing { id: id.clone() }
+        n.pending = true
+        if id == "" || id.len() > 4096 {
+            n.error = "Invalid folder."
+            n.catalog.job = Listing {}
+            return
+        }
+        send(n)
+    }
+    n.pending = true
+}
+
+// Publish only a complete folder. Reapply session state on every cache hit.
+fn publish(mut n: Network, move listing: Listing) {
+    n.folder.returned = listing.offset
+    n.folder.loaded = true
+    n.folder.entries = move listing.entries
+    for t in mut n.folder.entries {
+        if n.trail.len() == 0 && t.kind == "folder" && std.text.eq_ignore_ascii_case(t.title,"Browse Folders") {
+            n.folder.picked = t.id.clone()
+        }
+        let i = find_id(n.favorites,t.id)
+        t.liked = i >= 0
+        let old = n.watched.get(t.id) ?? Item {}
+        if old.src != "" && old.src == t.src {
+            t.at = old.at
+            if old.duration > 0 { t.duration = old.duration }
+        }
+        if old.src != "" { n.watched.insert(t.id.clone(),t.clone()) }
+        if i >= 0 { n.favorites[i.to_u64()] = t.clone() }
+    }
+    n.pending = false
+}
+
+fn catalog_response(mut n: Network, status: i32, text: str) -> bool needs { Browser } {
+    if n.catalog.job.id == "" { return false }
+    let foreground = n.pending
+    let error = response(mut n,status,text)
+    if error == "" && !n.catalog.job.complete { return false }
+    let job = std.mem.replace(mut n.catalog.job,Listing {})
+    if n.catalog.visited.len() < 32769 { let _ = n.catalog.visited.insert(job.id.clone()) }
+    if error != "" {
+        if foreground { n.error = move error }
+    } else {
+        for t in job.entries {
+            if t.kind == "folder" { enqueue(mut n.catalog,t.id) }
+        }
+        job.first = Set.new<str>()
+        // Keep scanning after the snapshot budget fills. Uncached folders
+        // can always be requested on demand.
+        let cache = n.catalog.bytes+job.bytes <= 16777216 && n.catalog.cache.len() < 4096
+        if cache {
+            if foreground { publish(mut n,job.clone()) }
+            n.catalog.bytes += job.bytes
+            n.catalog.cache.insert(job.id.clone(),move job)
+        } else if foreground { publish(mut n,move job) }
+    }
+    if !n.pending { scan_next(mut n) }
+    foreground
+}

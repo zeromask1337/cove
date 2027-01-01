@@ -63,7 +63,7 @@ fn header(mut rows: Vec<Vec<str>>, group: str, name: str) -> str {
     }
     keys.push("source")
     rows.push(move keys)
-    let source = button("source","${icon("network")}<strong dir='auto'>${escape(name)}</strong><span>DLNA</span>${icon("down")}","source","Change source")
+    let source = button("source","${icon("network")}<i class='scan' role='status' aria-label='Scanning library'></i><strong dir='auto'>${escape(name)}</strong><span>DLNA</span>${icon("down")}","source","Change source")
     "$out</nav><div class='spacer'></div>$source</header>"
 }
 fn specs(values: [str]) -> str {
@@ -179,6 +179,10 @@ fn info(t: Item) -> str {
     if t.kind == "video" { return if t.duration > 0 { stamp(t.duration) } else { "Video" } }
     if t.count < 0 { "Folder" } else if t.count == 1 { "1 item" } else { "${t.count} items" }
 }
+fn preview_data(item: Item) -> str {
+    "data-id='${escape(item.id)}' data-kind='${item.kind}' data-src='${escape(item.src)}' data-poster='${escape(item.poster)}' data-stream-token='${escape(item.stream_token)}' data-art-token='${escape(item.art_token)}' data-revision='${escape(item.revision)}'"
+}
+
 fn directory(mut a: App) -> str {
     let n = a.net
     let f = n.folder
@@ -207,17 +211,12 @@ fn directory(mut a: App) -> str {
     a.rows.push(row(["up"]))
     let crumb = if path.len() > 3 { "… / ${std.text.join(path[path.len()-3..].to_vec()," / ")}" } else { std.text.join(path," / ") }
     let filtered = f.group == "videos" || f.group == "photos"
-    let range = if filtered { "Filtered page · " } else { "" }
-    if f.returned > 0 {
-        range.push("${f.start+1}–${f.start+f.returned}")
-        if f.total > 0 { range.push(" of ${f.total}") }
-    }
+    let range = if a.list.len() == 0 { "" } else { "${a.index+1} of ${a.list.len()}" }
     out.push("<div class='directory-path'>$up<strong dir='auto'>$crumb</strong><span>$range</span></div>")
     if a.list.len() == 0 {
         let message = if stars { "No favorites yet" }
-            else if f.returned == 0 && f.start > 0 { "End of this folder" }
             else if f.returned == 0 { "This folder is empty" }
-            else if filtered { "No ${f.group} on this page" } else { "No videos, photos or folders on this page" }
+            else if filtered { "No ${f.group} in this folder" } else { "No videos, photos or folders in this folder" }
         let glyph = if stars { "heart" } else { "folder" }
         out.push("<section class='empty directory-note'><div>${icon(glyph)}</div><h1 role='status'>$message</h1>")
         if filtered || stars {
@@ -233,29 +232,26 @@ fn directory(mut a: App) -> str {
         out.push("<section class='feature'><div class='kicker'>${icon(t.kind)}$label</div><h1 dir='auto'>${escape(t.title)}</h1>$detail<div class='actions'>${actions(t)}</div></section>")
         let source = if n.control == "" { n.base.clone() } else { n.control.clone() }
         out.push("<section class='listing' aria-label='Folder contents' data-server='${escape(n.server)}' data-mode='${escape(n.mode)}' data-source='${escape(source)}' data-address='${escape(n.url)}'>")
-        for i in 0..a.list.len() {
+        for i in f.top..a.list.len() {
+            if i >= f.top+VISIBLE { break }
             let item = a.list[i]
             let css = if i == a.index { "entry selected" } else { "entry" }
             let tile = if item.kind == "folder" { "<div class='folder-icon'>${icon(item.kind)}</div>" } else {
-                "<div class='preview' aria-hidden='true' data-id='${escape(item.id)}' data-kind='${item.kind}' data-src='${escape(item.src)}' data-poster='${escape(item.poster)}' data-revision='${escape(item.revision)}'>${icon(item.kind)}</div>"
+                "<div class='preview' aria-hidden='true' ${preview_data(item)}>${icon(item.kind)}</div>"
             }
             let body = "$tile<strong dir='auto'>${escape(item.title)}</strong><span>${info(item)}</span>"
             out.push(button("row-$i",body,css,item.title))
             a.rows.push(row(["row-$i"]))
         }
+        // Warm the next two tiles after the visible rows, without rendering
+        // extra buttons or moving the selection.
+        for i in f.top+VISIBLE..a.list.len() {
+            if i >= f.top+VISIBLE+2 { break }
+            let item = a.list[i]
+            if item.kind != "folder" { out.push("<template ${preview_data(item)}></template>") }
+        }
         a.rows.push(options(t))
         out.push("</section>")
     }
-    let pages = Vec.new<str>()
-    out.push("<div class='pages'>")
-    if f.start > 0 {
-        pages.push("prevpage")
-        out.push(btn("prevpage","${icon("left")}Previous","page-link"))
-    }
-    if f.next >= 0 {
-        pages.push("nextpage")
-        out.push(btn("nextpage","Next page${icon("right")}","page-link"))
-    }
-    if pages.len() > 0 { a.rows.push(move pages) }
-    "$out</div>"
+    out
 }

@@ -5,7 +5,7 @@ fn folder_focus(mut a: App) {
     a.focus = if a.net.pending {
         if a.net.error == "" { "up" } else { "browse-retry" }
     } else if a.list.len() > 0 { "row-${a.index}" }
-    else if a.net.folder.next >= 0 { "nextpage" } else { "up" }
+    else { "up" }
 }
 
 fn back(mut a: App) needs { Browser } {
@@ -29,20 +29,20 @@ fn back(mut a: App) needs { Browser } {
             cancel_discovery(mut a)
             a.picker = ""
             a.focus = "source"
+            if !a.net.pending { scan_next(mut a.net) }
         }
     } else {
-        Browser.abort()
-        let keep = a.net.pending && a.net.folder.loaded
+        if a.net.pending { interrupt(mut a.net) }
         a.net.pending = false
-        if !keep {
-            if a.net.trail.len() == 0 {
-                a.network = false
-                a.picker = "choose"
-                a.focus = server_focus(mut a)
-                return
-            }
-            a.net.folder = a.net.trail.pop() ?? Folder {}
+        if a.net.trail.len() == 0 {
+            interrupt(mut a.net)
+            a.network = false
+            a.picker = "choose"
+            a.focus = server_focus(mut a)
+            return
         }
+        a.net.folder = a.net.trail.pop() ?? Folder {}
+        scan_next(mut a.net)
         folder_focus(mut a)
     }
 }
@@ -97,10 +97,11 @@ fn choose(mut a: App, id: str) needs { Browser } {
     Browser.abort()
     if a.net.url == url && a.net.mode == mode && a.net.folder.loaded {
         a.net.pending = false
+        scan_next(mut a.net)
     } else {
         let control = if mode == "description" { "" } else { url.clone() }
         a.net = Network { control, base: url.clone(), url, mode }
-        request_page(mut a.net,0)
+        open_folder(mut a.net)
     }
     folder_focus(mut a)
 }
@@ -111,7 +112,7 @@ fn enter(mut n: Network, move folder: Folder) {
 fn filter(mut n: Network, group: str) {
     if group == "stars" {
         if n.folder.group != "stars" { enter(mut n,Folder {}) }
-        favorite_page(mut n,0)
+        favorites(mut n)
     } else {
         if n.folder.group == "stars" { n.folder = n.trail.pop() ?? Folder {} }
         n.folder.group = group.clone()
@@ -123,19 +124,13 @@ fn folder_action(mut a: App, id: str) needs { Browser } {
         return
     }
     if id == "brand" {
+        Browser.abort()
+        a.net.catalog = Catalog {}
         a.net.trail.clear()
         a.net.folder = Folder {}
-        request_page(mut a.net,0)
+        open_folder(mut a.net)
     } else if id == "browse-retry" {
-        let start = a.net.offset
-        request_page(mut a.net,start)
-    } else if id == "nextpage" || id == "prevpage" {
-        let f = a.net.folder
-        let start = if id == "nextpage" { f.next } else if f.group == "stars" { f.start-PAGE }
-            else if f.offsets.len() > 0 { f.offsets[f.offsets.len()-1] } else { 0 }
-        if start < 0 { return }
-        if f.group == "stars" { favorite_page(mut a.net,start) }
-        else { request_page(mut a.net,start) }
+        open_folder(mut a.net)
     } else if id.starts_with("nav-") || id == "show-all" {
         filter(mut a.net,id.strip_prefix("nav-") ?? "folders")
     } else {
@@ -153,7 +148,7 @@ fn folder_action(mut a: App, id: str) needs { Browser } {
         }
         let folder = Folder { id: t.id.clone(), title: t.title.clone(), group: a.net.folder.group.clone() }
         enter(mut a.net,move folder)
-        request_page(mut a.net,0)
+        open_folder(mut a.net)
     }
     folder_focus(mut a)
 }
@@ -194,6 +189,7 @@ fn activate(mut a: App, id: str) needs { Browser } {
         else { transport(mut a.viewer,id) }
         if a.viewer.quick { a.focus = "quick" }
     } else if id == "source" {
+        interrupt(mut a.net)
         a.picker = "choose"
         a.focus = server_focus(mut a)
     } else { folder_action(mut a,id) }
@@ -212,22 +208,20 @@ fn destination(a: App, dir: str) -> str {
         if !viewing(a) && a.picker == "" && !a.net.pending {
             let f = a.net.folder
             let picked = "row-${a.index}"
-            let first = if f.start > 0 { "prevpage" } else if f.next >= 0 { "nextpage" } else { "" }
             if key == "up" && up { return "nav-${f.group}" }
             if a.list.len() > 0 {
                 if key == "up" && down { return picked }
                 if key.starts_with("row-") {
                     if dir == "left" { return "open" }
-                    if right && f.next >= 0 { return "nextpage" }
-                    // Tab can focus a different row without changing the featured item.
-                    if right || (down && key == "row-${a.list.len()-1}") {
-                        return if first == "" { key.clone() } else { first }
-                    }
+                    if right { return key.clone() }
+                    let k = (key.strip_prefix("row-") ?? "").parse_u64() ?? 0
+                    if up { return if k == 0 { "up" } else { "row-${k-1}" } }
+                    return if k+1 < a.list.len() { "row-${k+1}" } else { key.clone() }
                 } else if keys.contains("open") {
                     if up { return "up" }
-                    if down { return if first == "" { picked } else { first } }
+                    if down { return picked }
                     if right && j+1 == keys.len() { return picked }
-                } else if key.ends_with("page") && up { return picked }
+                }
             }
         }
         if up || down {
@@ -339,6 +333,12 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
             video_timer(a)
         } else { reveal(a) }
         return false
+    } else if name == "wheel" {
+        if a.picker != "" || viewing(a) || a.net.pending || a.list.len() == 0 { return false }
+        let next = step(a.index.to_i32(),code,a.list.len().to_i32(),0).to_u64()
+        if next == a.index { return false }
+        select(mut a,next)
+        a.focus = "row-$next"
     } else if name == "back" { go_back(mut a) }
     else if name == "click" {
         if viewing(a) { a.viewer.tv.hidden = false }
@@ -349,10 +349,7 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
             discovered(mut a,code,data)
             return true
         }
-        if !a.network || !a.net.pending { return false }
-        let error = response(mut a.net,code,data)
-        a.net.error = move error
-        if a.picker != "" { return false }
+        if !a.network || !catalog_response(mut a.net,code,data) { return false }
         folder_focus(mut a)
     } else if viewing(a) {
         if name == "surface" && video(a.viewer) && a.viewer.error == "" {

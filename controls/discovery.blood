@@ -46,6 +46,12 @@ fn discovered(mut a: App, status: i32, text: str) needs { Browser } {
             a.discovery.servers.push(Server { id, name, host, base })
         }
     }
+    if a.network && a.net.server != "" {
+        a.net.catalog = Catalog {}
+        for server in a.discovery.servers {
+            if server.id == a.net.server { enqueue(mut a.net.catalog,"0") }
+        }
+    }
     a.discovery.state = "done"
     if a.discovery.servers.len() > 0 && a.focus == "network" { a.focus = "server-0" }
 }
@@ -74,9 +80,8 @@ fn open_server(mut a: App, key: str) needs { Browser } {
     }
     a.net.name = server.name.clone()
     if a.net.pending || !a.net.folder.loaded {
-        let start = a.net.offset
-        request_page(mut a.net,start)
-    }
+        open_folder(mut a.net)
+    } else { scan_next(mut a.net) }
     folder_focus(mut a)
 }
 

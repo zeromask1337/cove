@@ -113,7 +113,7 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .directory-path{position:relative;display:flex;align-items:center;margin:0 4.25vw;gap:1.6vw;height:4vw}
 #tv .directory-path strong{font-size:1.56vw;font-weight:530;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tv .directory-path span{margin-left:auto;color:var(--soft);font-size:1.34vw;font-variant-numeric:tabular-nums;white-space:nowrap}
-#tv .up,#tv .page-link{padding:.75vw 1.15vw;background:#ffffff10;font-size:1.4vw;min-height:3.3vw}
+#tv .up{padding:.75vw 1.15vw;background:#ffffff10;font-size:1.4vw;min-height:3.3vw}
 #tv .feature{position:absolute;left:4.25vw;top:15vw;bottom:9vw;width:41vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
 #tv .feature .kicker svg{width:2.15vw;height:2.15vw}
 #tv .feature h1{font:normal 3.64vw/1.11 Georgia,serif;letter-spacing:-.13vw;margin:1.4vw 0;color:#fff7ec;text-shadow:0 .12vw 1.65vw #0004}
@@ -132,7 +132,10 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .folder-icon svg{width:2.45vw;height:2.45vw}
 #tv .entry strong{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:510;font-size:1.56vw}
 #tv .entry span{color:var(--soft);font-size:1.26vw;font-variant-numeric:tabular-nums}
-#tv .pages{position:absolute;right:4.25vw;bottom:3.1vw;display:flex;gap:1.25vw}
+#tv .scan{display:none;flex:none;width:1vw;height:1vw;border:.14vw solid #ffffff38;border-top-color:var(--accent);border-radius:50%}
+#ui[data-scanning] .source .scan{display:block;animation:scan 1.4s linear infinite}
+@keyframes scan{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#ui[data-scanning] .source .scan{animation:none}}
 #tv .empty.directory-note{position:absolute;inset:13vw 8vw 8vw;text-align:center}
 #tv .empty.directory-note:only-child{inset:5vw 16vw}
 #tv .directory-note p{max-width:60vw}

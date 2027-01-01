@@ -2,9 +2,9 @@ namespace cove
 
 const SERVICE: str = "urn:schemas-upnp-org:service:ContentDirectory:"
 const INVALID_XML: str = "The server returned invalid XML. Check the DLNA address."
-const INVALID_PAGE: str = "The server returned an inconsistent page. Retry or reopen this folder."
+const INVALID_PAGE: str = "The server returned an inconsistent listing. Retry or reopen this folder."
 const LIMIT: i32 = 2097152
-const PAGE: i64 = 6
+const BATCH: i64 = 32
 
 fn number(s: str) -> i64 {
     if s == "" { return -1 }
@@ -16,7 +16,7 @@ fn soap(id: str, offset: i64, service: str) -> str {
     let xml = r#"<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>"#
     xml.push("<u:Browse xmlns:u=\"$service\"><ObjectID>${escape(id)}</ObjectID>")
     xml.push("<BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>$offset</StartingIndex>")
-    xml.push("<RequestedCount>$PAGE</RequestedCount><SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>")
+    xml.push("<RequestedCount>$BATCH</RequestedCount><SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>")
     xml
 }
 
@@ -31,26 +31,16 @@ pub fn browse(raw: [u8], offset: u32, version: u32) needs { Browser } {
 }
 
 fn send(n: Network) needs { Browser } {
-    let id = n.folder.id
+    let id = n.catalog.job.id
     if n.control == "" && n.server == "" {
         Browser.request(n.url,"","","","",LIMIT,12500)
     } else if n.mode == "helper" {
-        let json = "{\"objectId\":${std.json.encode(id)},\"start\":${n.offset},\"server\":${std.json.encode(n.server)}}"
+        let json = "{\"previews\":true,\"objectId\":${std.json.encode(id)},\"start\":${n.catalog.job.offset},\"server\":${std.json.encode(n.server)}}"
         Browser.request("/browse",json,"application/json","","",LIMIT,12500)
     } else {
-        Browser.request(n.control,soap(id,n.offset,n.service),"text/xml; charset=\"utf-8\"","SOAPAction","\"${n.service}#Browse\"",LIMIT,12500)
+        Browser.request(n.control,soap(id,n.catalog.job.offset,n.service),"text/xml; charset=\"utf-8\"","SOAPAction","\"${n.service}#Browse\"",LIMIT,12500)
     }
 }
-fn request_page(mut n: Network, offset: i64) needs { Browser } {
-    Browser.abort()
-    n.pending = true
-    n.offset = offset
-    n.error = ""
-    if n.folder.id == "" || n.folder.id.len() > 4096 || offset < 0 || offset > 4294967295 {
-        n.error = "Invalid folder or page."
-    } else { send(n) }
-}
-
 fn field(node: i32, key: str) -> str needs { Browser } { result(Browser.field(node,key)) }
 fn child(node: i32, key: str) -> i32 needs { Browser } { Browser.node(node,key,0) }
 fn value(node: i32, key: str) -> str needs { Browser } { field(child(node,key),"") }
@@ -182,46 +172,20 @@ fn entry(node: i32, base: str, update: str) -> Item needs { Browser } {
     if description == "" { description = value(node,"longDescription") }
     if poster == "" && small.src != best.src { poster = small.src.clone() }
     let revision = std.json.encode([update.clone(),value(node,"date"),best.bytes.clone(),best.quality.clone(),"${best.duration}",title.clone()].to_vec())
-    Item { id, title, kind, description, subtitles, poster, revision, src: best.src, quality: best.quality, duration: best.duration }
+    let stream_token = result(Browser.handle(best.src))
+    let art_token = result(Browser.handle(poster))
+    Item { id, title, kind, description, subtitles, poster, revision, stream_token, art_token, src: best.src, quality: best.quality, duration: best.duration }
 }
 
-fn accept_page(mut n: Network, move items: Vec<Item>, returned: i64, total: i64) {
-    let f = n.folder.clone()
-    if n.offset > f.start { f.offsets.push(f.start) }
-    else if n.offset < f.start { let _ = f.offsets.try_pop() }
-    f.start = n.offset
-    f.returned = returned
-    f.total = if returned > 0 && total == 0 { -1 } else { total }
-    let end = n.offset + returned
-    f.next = if returned > 0 && (total <= 0 || end < total) { end } else { -1 }
-    f.loaded = true
-    f.index = 0
-    f.picked = ""
-    for t in mut items {
-        if n.trail.len() == 0 && n.offset == 0 && t.kind == "folder" && std.text.eq_ignore_ascii_case(t.title,"Browse Folders") {
-            f.picked = t.id.clone()
-        }
-        let i = find_id(n.favorites,t.id)
-        t.liked = i >= 0
-        let old = n.watched.get(t.id) ?? Item {}
-        if old.src != "" && old.src == t.src {
-            t.at = old.at
-            if old.duration > 0 { t.duration = old.duration }
-        }
-        if old.src != "" { n.watched.insert(t.id.clone(),t.clone()) }
-        if i >= 0 { n.favorites[i.to_u64()] = t.clone() }
-    }
-    f.entries = move items
-    n.folder = move f
-    n.pending = false
-}
 fn page(mut n: Network, root: i32) -> str needs { Browser } {
     let response = child(root,"BrowseResponse")
     let data = child(response,"Result")
     let returned = number(value(response,"NumberReturned"))
     let total = number(value(response,"TotalMatches"))
     if data == 0 || returned < 0 { return "Expected a ContentDirectory Browse response." }
-    if returned > PAGE || (returned == 0 && total > n.offset) { return INVALID_PAGE }
+    let end = n.catalog.job.offset+returned
+    if returned > BATCH || (returned == 0 && total > end) || (total > 0 && end > total) { return INVALID_PAGE }
+    if end > 32768 || n.catalog.job.bytes > 8388608 { return "This folder is too large to open." }
     let didl = child(data,"")
     if didl == 0 {
         let xml = field(data,"")
@@ -232,7 +196,6 @@ fn page(mut n: Network, root: i32) -> str needs { Browser } {
     }
     if didl != 0 && field(didl,"#") != "DIDL-Lite" { return "Invalid media directory." }
     let update = value(response,"UpdateID")
-    let items = Vec.new<Item>()
     let count: i64 = 0
     let i: i32 = 0
     while true {
@@ -241,13 +204,17 @@ fn page(mut n: Network, root: i32) -> str needs { Browser } {
         i += 1
         let tag = field(node,"#")
         if tag != "item" && tag != "container" { continue }
+        // Some servers ignore StartingIndex even with an unknown total.
+        if count == 0 && !n.catalog.job.first.insert(field(node,"id")) { return INVALID_PAGE }
         count += 1
         if count > returned { return INVALID_PAGE }
         let item = entry(node,n.base,update)
-        if item.kind != "" { items.push(move item) }
+        if item.kind != "" { n.catalog.job.entries.push(move item) }
     }
     if count != returned { return INVALID_PAGE }
-    accept_page(mut n,move items,returned,total)
+    n.catalog.job.offset = end
+    n.catalog.job.complete = returned == 0 || (total > 0 && end == total)
+    if !n.catalog.job.complete { send(n) }
     ""
 }
 fn response(mut n: Network, status: i32, text: str) -> str needs { Browser } {
@@ -255,11 +222,12 @@ fn response(mut n: Network, status: i32, text: str) -> str needs { Browser } {
         return "Server no longer listed. Choose Change source, then Refresh to find it again."
     }
     if status == -1 { return "The media server took too long to respond." }
-    if status == -2 { return "The server returned too much data for one page." }
+    if status == -2 { return "The server returned too much data." }
     if status == 0 {
         if n.mode == "helper" { return "Cannot reach the Cove helper. Check that it is still running." }
         return "Cannot reach the server. Check its address or use the Cove helper if the browser blocks access."
     }
+    n.catalog.job.bytes += text.len()
     let root = Browser.parse(text)
     if child(root,"Fault") != 0 {
         let code = value(root,"errorCode")
@@ -276,10 +244,4 @@ test "SOAP escaping, clocks and server sized pages" {
     assert soap("a&b<42>",5,"service").contains("<ObjectID>a&amp;b&lt;42&gt;</ObjectID>")
     assert clock_ms("0:00:36.125") == 36125
     assert clock_ms("0:60:10") == 0
-    let n = Network {}
-    accept_page(mut n,Vec.new<Item>(),3,9)
-    assert n.folder.next == 3
-    n.offset = 3
-    accept_page(mut n,Vec.new<Item>(),1,0)
-    assert n.folder.next == 4 && n.folder.total == -1 && n.folder.offsets[0] == 0
 }

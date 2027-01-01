@@ -35,6 +35,7 @@ function options(body,mime,header,value) {
 function primitives(screen,ui,send) {
   let media, request, playId=0;
   const previews=ui && libraryPreviews(ui);
+  const handles=new Map();
   const subtitles=new Map();
   function tracks(kind) {
     if (kind==='audio') return Array.from(media.audioTracks||[]);
@@ -284,6 +285,8 @@ function primitives(screen,ui,send) {
       if (!node) return '';
       return key==='#'?node.localName:key?node.getAttribute(key)||'':node.textContent.trim();
     },
+    handle(url) { return handles.get(url)||''; },
+    scanning(active) { ui.toggleAttribute?.('data-scanning',!!active); },
     abort() { request?.abort(); request=null; },
     async request(url,body,mime,header,value,limit,ms) {
       const controller=request=new AbortController();
@@ -292,19 +295,25 @@ function primitives(screen,ui,send) {
       try {
         const res=await fetch(url,{...options(body,mime,header,value),signal:controller.signal,
           credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
-        text=await readText(res,limit);
+        const inline=url==='/browse' && res.headers.get('X-Cove-Previews')==='inline';
+        text=await readText(res,inline?limit+655360:limit);
+        if (inline) {
+          const newline=text.indexOf('\n');
+          pairs=text.slice(0,newline);
+          text=text.slice(newline+1);
+          if (newline<0 || text.length>limit) throw new RangeError();
+        }
         status=res.status;
-        if (url==='/browse') pairs=res.headers.get('X-Cove-Previews');
       } catch (error) {
         status=controller.signal.aborted?-1:error instanceof RangeError?-2:0;
       } finally { clearTimeout(timer); }
       if (request!==controller) return;
       request=null;
       if (pairs) {
-        try { previews.register(JSON.parse(body).server,pairs); }
+        try { for (const [url,token] of JSON.parse(pairs)) handles.set(url,token); }
         catch { /* Missing preview handles do not affect the catalog. */ }
       }
-      try { send('response',text,status); } finally { nodes.length=1; }
+      try { send('response',text,status); } finally { nodes.length=1; handles.clear(); }
     }
   };
 }
@@ -346,6 +355,11 @@ async function browser(bind) {
   });
   screen.addEventListener('input',e=>send('input',e.target.value));
   screen.addEventListener('error',e=>{ if (e.target.closest?.('.network-art,.preview')) e.target.remove(); },true);
+  screen.addEventListener('wheel',e=>{
+    if (!e.deltaY || !e.target.closest?.('.listing')) return;
+    e.preventDefault();
+    send('wheel','',Math.sign(e.deltaY));
+  },{passive:false});
   screen.addEventListener('click',e=>{
     const id=action(e);
     if (id) send('click',id);
