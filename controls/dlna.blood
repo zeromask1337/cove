@@ -1,0 +1,264 @@
+namespace cove
+
+const SERVICE: str = "urn:schemas-upnp-org:service:ContentDirectory:"
+const INVALID_XML: str = "The server returned invalid XML. Check the DLNA address."
+const INVALID_PAGE: str = "The server returned an inconsistent page. Retry or reopen this folder."
+const LIMIT: i32 = 2097152
+const PAGE: i64 = 6
+
+fn number(s: str) -> i64 {
+    if s == "" { return -1 }
+    for i in 0..s.len() { if !std.text.is_ascii_digit(s.byte(i)) { return -1 } }
+    let n = s.parse_i64() ?? -1
+    if n > 4294967295 { -1 } else { n }
+}
+fn soap(id: str, offset: i64, service: str) -> str {
+    let xml = r#"<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>"#
+    xml.push("<u:Browse xmlns:u=\"$service\"><ObjectID>${escape(id)}</ObjectID>")
+    xml.push("<BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>$offset</StartingIndex>")
+    xml.push("<RequestedCount>$PAGE</RequestedCount><SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>")
+    xml
+}
+
+// The optional loopback helper uses exactly the same request builder.
+@export("browse")
+pub fn browse(raw: [u8], offset: u32) needs { Browser } {
+    let id = std.text.from_utf8_lossy(raw)
+    if id != "" && id.len() <= 16384 {
+        Browser.request("",soap(id,offset.to_i64(),"${SERVICE}1"),"text/xml; charset=\"utf-8\"","SOAPAction","\"${SERVICE}1#Browse\"",LIMIT,10000)
+    }
+}
+
+fn send(n: Network) needs { Browser } {
+    let id = n.folder.id
+    if n.control == "" {
+        Browser.request(n.url,"","","","",LIMIT,12500)
+    } else if n.mode == "helper" {
+        let json = "{\"objectId\":${std.json.encode(id)},\"start\":${n.offset}}"
+        Browser.request("/browse",json,"application/json","","",LIMIT,12500)
+    } else {
+        Browser.request(n.control,soap(id,n.offset,n.service),"text/xml; charset=\"utf-8\"","SOAPAction","\"${n.service}#Browse\"",LIMIT,12500)
+    }
+}
+fn request_page(mut n: Network, offset: i64) needs { Browser } {
+    Browser.abort()
+    n.pending = true
+    n.offset = offset
+    n.error = ""
+    if n.folder.id == "" || n.folder.id.len() > 4096 || offset < 0 || offset > 4294967295 {
+        n.error = "Invalid folder or page."
+    } else { send(n) }
+}
+
+fn field(node: i32, key: str) -> str needs { Browser } { result(Browser.field(node,key)) }
+fn child(node: i32, key: str) -> i32 needs { Browser } { Browser.node(node,key,0) }
+fn value(node: i32, key: str) -> str needs { Browser } { field(child(node,key),"") }
+fn resolve(path: str, base: str) -> str needs { Browser } {
+    if path == "" || base == "" { return "" }
+    result(Browser.url(path,base))
+}
+fn device(mut n: Network, root: i32) -> str needs { Browser } {
+    let declared = value(root,"URLBase")
+    let base = if declared == "" { n.url.clone() } else { resolve(declared,n.url) }
+    let i: i32 = 0
+    while true {
+        let node = Browser.node(root,"service",i)
+        if node == 0 { break }
+        i += 1
+        let kind = value(node,"serviceType")
+        let version = kind.strip_prefix(SERVICE) ?? ""
+        if number(version) <= 0 || version.starts_with("0") { continue }
+        let url = resolve(value(node,"controlURL"),base)
+        if url == "" { return "The DLNA control address is missing or on a different origin." }
+        let name = value(root,"friendlyName")
+        if name != "" { n.name = move name }
+        n.control = move url
+        n.base = move base
+        n.service = move kind
+        send(n)
+        return ""
+    }
+    "No ContentDirectory here. Check the media server’s device description address."
+}
+
+fn clock_ms(s: str) -> i32 {
+    let parts = s.split(":")
+    if parts.len() != 3 { return 0 }
+    let h = number(parts[0])
+    let m = number(parts[1])
+    let secs = parts[2].split(".")
+    let seconds = number(secs[0])
+    if h < 0 || m < 0 || m >= 60 || seconds < 0 || seconds >= 60 { return 0 }
+    let ms: i64 = 0
+    if secs.len() == 2 && number(secs[1]) >= 0 {
+        let digits = "${secs[1]}000"
+        ms = number(digits[..3])
+    }
+    let end = (h*3600+m*60+seconds)*1000+ms
+    if end > 2147483647 { 0 } else { end.to_i32() }
+}
+
+struct Resource {
+    kind: str = ""
+    src: str = ""
+    thumb: bool = false
+    quality: str = ""
+    area: u64 = 0
+    duration: i32 = 0
+}
+fn resource(node: i32, base: str) -> Resource needs { Browser } {
+    let protocol = std.text.ascii_lower_str(field(node,"protocolInfo"))
+    let parts = protocol.split(":")
+    if parts[0] != "" && parts[0] != "http-get" && parts[0] != "*" { return Resource {} }
+    let mime = if parts.len() > 2 { parts[2].clone() } else { "" }
+    if mime.starts_with("audio/") || mime.starts_with("text/") { return Resource {} }
+    let src = resolve(field(node,""),base)
+    let kind = if mime.starts_with("video/") { "video" } else if mime.starts_with("image/") { "photo" } else { "" }
+    let r = Resource { kind, src, thumb: protocol.contains("_tn"), duration: clock_ms(field(node,"duration")) }
+    let size = std.text.ascii_lower_str(field(node,"resolution")).split("x")
+    if size.len() == 2 {
+        let w = number(size[0])
+        let h = number(size[1])
+        if w >= 0 && h >= 0 {
+            r.area = w.to_u64()*h.to_u64()
+            r.quality = "$w × $h"
+        }
+    }
+    r
+}
+fn better(r: Resource, best: Resource, kind: str) -> bool {
+    if r.kind != "" && r.kind != kind { return false }
+    if best.src == "" { return true }
+    if r.thumb != best.thumb { return !r.thumb }
+    if r.kind != best.kind { return r.kind != "" }
+    kind == "photo" && r.area > best.area
+}
+fn entry(node: i32, base: str) -> Item needs { Browser } {
+    let id = field(node,"id")
+    if id == "" { return Item {} }
+    let title = value(node,"title")
+    if title == "" { title = "Untitled" }
+    if field(node,"#") == "container" {
+        return Item { id, title, kind: "folder", count: number(field(node,"childCount")) }
+    }
+    let class_name = std.text.ascii_lower_str(value(node,"class"))
+    if class_name.contains(".audioitem") { return Item {} }
+    let kind = if class_name.contains(".videoitem") { "video" }
+        else if class_name.contains(".imageitem") { "photo" } else { "" }
+    let inferred = ""
+    let poster = resolve(value(node,"albumArtURI"),base)
+    let resources = Vec.new<Resource>()
+    let i: i32 = 0
+    while true {
+        let res = Browser.node(node,"res",i)
+        if res == 0 { break }
+        i += 1
+        let r = resource(res,base)
+        if r.src == "" { continue }
+        if inferred == "" || r.kind == "video" { inferred = r.kind.clone() }
+        if poster == "" && r.thumb && r.kind == "photo" { poster = r.src.clone() }
+        resources.push(move r)
+    }
+    if kind == "" { kind = move inferred }
+    if kind == "" { return Item {} }
+    let best = Resource {}
+    for r in move resources { if better(r,best,kind) { best = move r } }
+    if best.src == "" { return Item {} }
+    let description = if kind == "video" { "Network video" } else { "Network photo" }
+    Item { id, title, kind, description, poster, src: best.src, quality: best.quality, duration: best.duration }
+}
+
+fn accept_page(mut n: Network, move items: Vec<Item>, returned: i64, total: i64) {
+    let f = n.folder.clone()
+    if n.offset > f.start { f.offsets.push(f.start) }
+    else if n.offset < f.start { let _ = f.offsets.try_pop() }
+    f.start = n.offset
+    f.returned = returned
+    f.total = if returned > 0 && total == 0 { -1 } else { total }
+    let end = n.offset + returned
+    f.next = if returned > 0 && (total <= 0 || end < total) { end } else { -1 }
+    f.loaded = true
+    f.index = 0
+    f.picked = ""
+    for t in mut items {
+        if n.trail.len() == 0 && n.offset == 0 && t.kind == "folder" && std.text.eq_ignore_ascii_case(t.title,"Browse Folders") {
+            f.picked = t.id.clone()
+        }
+        let i = find_id(n.favorites,t.id)
+        t.liked = i >= 0
+        let old = n.watched.get(t.id) ?? Item {}
+        if old.src != "" && old.src == t.src {
+            t.at = old.at
+            if old.duration > 0 { t.duration = old.duration }
+        }
+        if old.src != "" { n.watched.insert(t.id.clone(),t.clone()) }
+        if i >= 0 { n.favorites[i.to_u64()] = t.clone() }
+    }
+    f.entries = move items
+    n.folder = move f
+    n.pending = false
+}
+fn page(mut n: Network, root: i32) -> str needs { Browser } {
+    let response = child(root,"BrowseResponse")
+    let data = child(response,"Result")
+    let returned = number(value(response,"NumberReturned"))
+    let total = number(value(response,"TotalMatches"))
+    if data == 0 || returned < 0 { return "Expected a ContentDirectory Browse response." }
+    if returned > PAGE || (returned == 0 && total > n.offset) { return INVALID_PAGE }
+    let didl = child(data,"")
+    if didl == 0 {
+        let xml = field(data,"")
+        if xml != "" {
+            didl = Browser.parse(xml)
+            if didl == 0 { return INVALID_XML }
+        }
+    }
+    if didl != 0 && field(didl,"#") != "DIDL-Lite" { return "Invalid media directory." }
+    let items = Vec.new<Item>()
+    let count: i64 = 0
+    let i: i32 = 0
+    while true {
+        let node = Browser.node(didl,"",i)
+        if node == 0 { break }
+        i += 1
+        let tag = field(node,"#")
+        if tag != "item" && tag != "container" { continue }
+        count += 1
+        if count > returned { return INVALID_PAGE }
+        let item = entry(node,n.base)
+        if item.kind != "" { items.push(move item) }
+    }
+    if count != returned { return INVALID_PAGE }
+    accept_page(mut n,move items,returned,total)
+    ""
+}
+fn response(mut n: Network, status: i32, text: str) -> str needs { Browser } {
+    if status == -1 { return "The media server took too long to respond." }
+    if status == -2 { return "The server returned too much data for one page." }
+    if status == 0 {
+        if n.mode == "helper" { return "Cannot reach the Cove helper. Check that it is still running." }
+        return "Cannot reach the server. Check its address or use the Cove helper if the browser blocks access."
+    }
+    let root = Browser.parse(text)
+    if child(root,"Fault") != 0 {
+        let code = value(root,"errorCode")
+        if code == "701" { return "This folder is no longer available. Go back and reopen its parent." }
+        let detail = if number(code) >= 0 { " (UPnP $code)" } else { "" }
+        return "The media server could not list this folder$detail."
+    }
+    if status < 200 || status >= 300 { return "The media server returned HTTP $status. Check the address and retry." }
+    if root == 0 { return INVALID_XML }
+    if n.control == "" { device(mut n,root) } else { page(mut n,root) }
+}
+
+test "SOAP escaping, clocks and server sized pages" {
+    assert soap("a&b<42>",5,"service").contains("<ObjectID>a&amp;b&lt;42&gt;</ObjectID>")
+    assert clock_ms("0:00:36.125") == 36125
+    assert clock_ms("0:60:10") == 0
+    let n = Network {}
+    accept_page(mut n,Vec.new<Item>(),3,9)
+    assert n.folder.next == 3
+    n.offset = 3
+    accept_page(mut n,Vec.new<Item>(),1,0)
+    assert n.folder.next == 4 && n.folder.total == -1 && n.folder.offsets[0] == 0
+}

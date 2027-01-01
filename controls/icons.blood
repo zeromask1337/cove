@@ -1,0 +1,26 @@
+namespace cove
+
+fn logo() -> str { r#"<svg viewBox="0 0 44 38" class="mark" aria-hidden="true"><path fill="currentColor" d="M1 17C1 7 9 0 19 0h4c4 0 6 4 3 7L13 20c-4 4-12 4-12-3Z"/><path fill="currentColor" d="M3 28c6 0 10-2 14-6L31 8c2-2 5-2 7 0l4 4c2 2 1 5-1 6L23 34c-6 5-15 4-20-6Z"/></svg>Cove"# }
+
+fn symbol(key: str) -> str {
+    match key {
+        "folder" => r#"<path d="M2 7V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1zM2 9h20"/>"#,
+        "video" => r#"<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>"#,
+        "network" => r#"<rect x="7" y="2" width="10" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/><rect x="1" y="16" width="8" height="6" rx="1"/><rect x="15" y="16" width="8" height="6" rx="1"/>"#,
+        "drive" => r#"<path d="M5 4h14l3 11v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-4zM2 14h20M6 17h1m3 0h1"/>"#,
+        "heart" => r#"<path d="M12 21 3.2 12.1C-2 6.1 6.5-1.6 12 5.7 17.5-1.6 26 6.1 20.8 12.1Z"/>"#,
+        "play" => r#"<path fill="currentColor" stroke="none" d="M5 3.4a1.1 1.1 0 0 1 1.7-.9l14 8.6a1.1 1.1 0 0 1 0 1.8l-14 8.6a1.1 1.1 0 0 1-1.7-.9Z"/>"#,
+        "pause" => r#"<path stroke-width="4.4" d="M7.5 5v14m9-14v14"/>"#,
+        "next" => r#"<path fill="currentColor" stroke="none" d="M4 3l13 9-13 9Z"/><path d="M19 4v16"/>"#,
+        "prev" => r#"<path fill="currentColor" stroke="none" d="M20 3 7 12l13 9Z"/><path d="M5 4v16"/>"#,
+        "back" => r#"<path d="m8 4-6 6 6 6M3 10h13a5 5 0 0 1 0 10h-3"/>"#,
+        "right" => r#"<path d="m9 5 7 7-7 7"/>"#,
+        "left" => r#"<path d="m15 5-7 7 7 7"/>"#,
+        "down" => r#"<path d="m5 9 7 7 7-7"/>"#,
+        "photo" => r#"<rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="2"/><path d="m6 20 10-10 6 6"/>"#,
+        "reset" => r#"<path d="M3 4v6h6M3 10a9 9 0 1 1 1.5 7"/>"#,
+        "turn" => r#"<path d="M21 4v6h-6m6 0a9 9 0 1 0-1.5 7"/>"#,
+        "zoom" => r#"<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>"#,
+        _ => ""
+    }
+}

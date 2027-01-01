@@ -6,7 +6,20 @@ const {isIPv4} = require('node:net');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {pack} = require('./pack.cjs');
-const {address,browse,readText} = require('../app/dlna.js');
+const {address,options,readText} = require('./browser-host.cjs');
+const bind = require('../app/bridge.js');
+
+// Validate untrusted JSON before narrowing to the Wasm ABI.
+let outgoing;
+const client = bind({request:(_, ...args)=>{ outgoing=options(...args); }});
+function browse(id,start) {
+  if (typeof id!=='string' || !id || id.length>4096 ||
+      !Number.isInteger(start) || start<0 || start>0xffffffff) throw Error('Invalid folder or page.');
+  outgoing=undefined;
+  client.browse(id,start);
+  if (!outgoing) throw Error('Invalid folder or page.');
+  return outgoing;
+}
 
 function privateAddress(ip) {
   return isIPv4(ip) && /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
@@ -73,4 +86,4 @@ async function start() {
   });
 }
 if (require.main===module) start().catch(error=>{console.error(error.message);process.exitCode=1;});
-module.exports = {createTV};
+module.exports = {createTV,browse};

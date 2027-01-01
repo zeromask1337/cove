@@ -1,0 +1,199 @@
+namespace cove
+
+struct Viewer {
+    sequence: Vec<Item> = Vec.new<Item>()
+    index: u64 = 0
+    origin: str = ""
+    quick: bool = true
+    rotation: i32 = 0
+    zoom: i32 = 100
+    sliding: bool = false
+    loading: bool = false
+    ready: bool = false
+    deferred: bool = false
+    target: i32 = 0
+    notice: str = ""
+    error: str = ""
+    restart: bool = false
+}
+
+fn viewing(a: App) -> bool { a.viewer.sequence.len() > 0 }
+fn current(v: Viewer) -> view Item { v.sequence[v.index] }
+fn video(v: Viewer) -> bool { current(v).kind == "video" }
+fn playing(v: Viewer) -> bool needs { Browser } {
+    if !video(v) { return v.sliding }
+    v.error == "" && (v.deferred || (Browser.media("paused") == 0 && Browser.media("ended") == 0))
+}
+fn elapsed(v: Viewer) -> i32 needs { Browser } {
+    if v.ready { Browser.media("currentTime") } else { v.target }
+}
+fn progress(v: Viewer) needs { Browser } {
+    let ms = elapsed(v)
+    let end = current(v).duration
+    let label = if end > 0 { stamp(end) } else { "–:––" }
+    Browser.progress(stamp(ms),label,percent(ms,end))
+}
+fn slide_timer(v: Viewer) needs { Browser } {
+    Browser.timer("slide",if v.sliding && !v.loading { 4000 } else { 0 })
+}
+fn sync_time(mut v: Viewer, closing: bool) needs { Browser } {
+    if !v.ready || Browser.media("readyState") == 0 || Browser.media("error") != 0 || v.error != "" { return }
+    if closing || Browser.media("seeking") == 0 {
+        let ms = if Browser.media("ended") != 0 { current(v).duration } else { elapsed(v) }
+        v.sequence[v.index].at = ms
+    }
+}
+fn pause(mut v: Viewer) needs { Browser } {
+    v.deferred = false
+    Browser.pause()
+    sync_time(mut v,false)
+}
+fn play(mut v: Viewer) needs { Browser } {
+    if v.error != "" { return }
+    v.deferred = !v.ready && v.target > 0
+    if !v.deferred { Browser.play() }
+}
+fn failure(mut v: Viewer, message: str) needs { Browser } {
+    v.error = message.clone()
+    v.quick = false
+    v.sliding = false
+    v.loading = false
+    slide_timer(v)
+    if video(v) { Browser.pause() }
+}
+fn seek_to(mut v: Viewer, ms: i32) needs { Browser } {
+    if !v.ready { v.target = ms }
+    else if !Browser.seek(ms) {
+        v.restart = true
+        failure(mut v,"This video cannot seek to that position.")
+    }
+}
+fn jump(mut v: Viewer, dir: i32) needs { Browser } {
+    let ms = jump_ms(elapsed(v),dir,current(v).duration)
+    seek_to(mut v,ms)
+}
+fn prepare(mut v: Viewer) needs { Browser } {
+    if v.ready { return }
+    if v.target > 0 && Browser.media("seekable") == 0 && Browser.media("readyState") < 3 { return }
+    v.ready = true
+    let ms = v.target
+    if ms > 0 { seek_to(mut v,ms) } else { sync_time(mut v,false) }
+    if v.deferred { play(mut v) }
+}
+
+fn media_event(mut v: Viewer, event: str) needs { Browser } {
+    if v.error != "" { return }
+    if !video(v) {
+        if event == "load" {
+            v.loading = false
+            v.notice = ""
+            slide_timer(v)
+        } else if event == "error" {
+            failure(mut v,"The photo is unavailable or its format is unsupported.")
+        }
+        return
+    }
+    if event == "loadedmetadata" || event == "durationchange" || event == "canplay" {
+        let ms = Browser.media("duration")
+        if ms > 0 { v.sequence[v.index].duration = ms }
+        if event != "durationchange" { prepare(mut v) }
+    }
+    if event == "timeupdate" || event == "seeked" || event == "pause" || event == "ended" {
+        sync_time(mut v,false)
+    }
+    if event == "canplay" || event == "playing" || event == "ended" || (event == "pause" && v.ready) {
+        v.notice = ""
+    }
+    if event == "waiting" && v.ready && Browser.media("seeking") == 0 { v.notice = "Buffering…" }
+    if event == "error" || event == "blocked" || event == "rejected" {
+        let code = Browser.media("error")
+        if event == "error" && code == 0 && Browser.media("poster") != 0 {
+            Browser.remove_poster()
+            return
+        }
+        let msg = match code {
+            1 => "Playback was interrupted.",
+            2 => "The video stopped loading. Check the connection to the source.",
+            3 => "The player could not decode this video.",
+            4 => "The file is unavailable or its format is unsupported.",
+            _ => if event == "blocked" { "Playback was blocked. Press Retry to play." }
+                else if event == "rejected" { "Playback could not start." }
+                else { "Unable to open this video." }
+        }
+        failure(mut v,msg)
+    }
+}
+
+fn load(mut v: Viewer, fresh: bool, autoplay: bool) needs { Browser } {
+    Browser.release()
+    v.ready = false
+    v.deferred = false
+    v.error = ""
+    v.restart = false
+    v.loading = !video(v)
+    slide_timer(v)
+    let t = current(v)
+    Browser.mount(t.kind,t.src,t.poster,t.title)
+    if video(v) {
+        let ms = start_ms(t.at,t.duration,if fresh { 1 } else { 0 })
+        v.target = ms
+        v.notice = "Loading video…"
+        if autoplay { play(mut v) }
+    } else { v.notice = "Loading photo…" }
+}
+
+fn open_item(mut a: App, index: u64, fresh: bool) needs { Browser } {
+    let v = Viewer { origin: a.focus.clone() }
+    for i in 0..a.list.len() {
+        if a.list[i].kind == a.list[index].kind {
+            if i == index { v.index = v.sequence.len() }
+            v.sequence.push(a.list[i].clone())
+        }
+    }
+    load(mut v,fresh,true)
+    a.viewer = move v
+    a.focus = "quick"
+}
+
+fn remember(mut a: App) needs { Browser } {
+    if video(a.viewer) {
+        sync_time(mut a.viewer,true)
+        let item = current(a.viewer).to_owned()
+        save_item(mut a,item)
+    }
+}
+
+fn adjacent(mut a: App, delta: i32) needs { Browser } {
+    if a.viewer.sequence.len() < 2 { return }
+    let autoplay = playing(a.viewer)
+    remember(mut a)
+    a.viewer.index = step(a.viewer.index.to_i32(),delta,a.viewer.sequence.len().to_i32(),1).to_u64()
+    a.viewer.rotation = 0
+    a.viewer.zoom = 100
+    load(mut a.viewer,false,autoplay)
+}
+
+fn transport(mut v: Viewer, id: str) needs { Browser } {
+    if v.error != "" {
+        v.quick = true
+        load(mut v,id == "fromstart",true)
+        return
+    }
+    let toggle = id == "toggle" || id == "quick"
+    if video(v) {
+        if id == "jumpback" || id == "jumpforward" { jump(mut v,if id == "jumpback" { -1 } else { 1 }) }
+        else if toggle && playing(v) { pause(mut v) }
+        else if toggle || id == "fromstart" {
+            if id == "fromstart" || Browser.media("ended") != 0 { seek_to(mut v,0) }
+            play(mut v)
+        }
+    } else {
+        if toggle && v.sequence.len() > 1 { v.sliding = !v.sliding }
+        else {
+            v.sliding = false
+            if id == "rotate" { v.rotation = (v.rotation+90)%360 }
+            else { v.zoom = if v.zoom == 200 { 100 } else { v.zoom+50 } }
+        }
+        slide_timer(v)
+    }
+}

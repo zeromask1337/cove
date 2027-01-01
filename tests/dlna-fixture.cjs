@@ -23,7 +23,7 @@ const audio = item('audio','Sound','audioItem.musicTrack',resource('/music.mp3',
 const movie = (id,extra='')=>item(id,'Twin <clip> & "waves"','videoItem.movie',
   thumb+resource('/captions.vtt','text/vtt')+resource('/media/sunset.webm?id='+id+'&part=1','video/webm',extra));
 const tree = new Map([
-  ['0',[folder('music','Music'),folder(rootFolder,'Browse Folders',9),folder('video','Video')]],
+  ['0',[folder('music','Music'),folder(rootFolder,'Browse Folders',9),folder('video','Video'),folder('unknown','Unknown total')]],
   [rootFolder,[folder('empty','Empty',0),folder('slow','Slow'),audio,
     folder('fault','Retry here'),item('none','No stream','videoItem',''),folder('trips','Trips & family',6),
     item('other','Elsewhere','imageItem',resource('https://outside.invalid/blocked','image/jpeg')),

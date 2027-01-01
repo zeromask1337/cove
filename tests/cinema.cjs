@@ -119,6 +119,8 @@ module.exports = async ({win,evaluate,data}) => {
   assert.equal(await evaluate('typeof require'),'undefined');
   assert.equal(await evaluate('typeof desktop'),'undefined');
   assert.equal(await evaluate('navigator.userAgent.includes("Chrome/87.")'),true);
+  // Chromium 87 instantiates modules over 4 KiB asynchronously.
+  await until('Blood startup',v=>v.focus==='open');
   assert.equal(await evaluate('document.getElementById("tv").className'),'cinema');
   assert.equal(await evaluate('!!document.querySelector("#variants")'), false);
   assert.equal(await displayed('.hero h1'),'After Hours');

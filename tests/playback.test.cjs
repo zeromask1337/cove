@@ -4,17 +4,8 @@ const fs = require('node:fs');
 const test = require('node:test');
 const vm = require('node:vm');
 
-// Chromium exercises the real decoder in cinema.cjs. Here we control exactly
-// when metadata, seek ranges and play promises become available.
-const window = {};
-const document = {createElement:()=>new Media()};
-for (const script of ['controls','playback']) {
-  vm.runInNewContext(fs.readFileSync('app/'+script+'.js','utf8'),{window,document});
-}
-const moduleBytes = Buffer.from(window.coveWasm,'base64');
-const controls = new WebAssembly.Instance(new WebAssembly.Module(moduleBytes)).exports;
-controls.__wasm_call_ctors?.();
-
+// Run the generated browser adapter with controlled seek ranges and promises.
+// The renderer suite separately exercises Chromium's decoder and real timers.
 class Media extends EventTarget {
   currentTime = 0;
   duration = 36;
@@ -29,73 +20,92 @@ class Media extends EventTarget {
   play() { this.paused=false; return Promise.resolve(); }
   send(event) { this.dispatchEvent(new Event(event)); }
 }
-
-function create(at=8) {
-  const item = {at,seconds:36,src:'sample.webm'};
-  const changes = [];
-  const player = new window.CovePlayback(item,controls,()=>changes.push('state'),()=>changes.push('time'));
-  const open = (fromStart=false)=>player.open({prepend(){}},fromStart,true);
-  return {player,video:player.video,item,changes,open};
+async function create() {
+  const ui={innerHTML:'',querySelectorAll:()=>[],querySelector:s=>s.startsWith('.active')||s.startsWith('.feature')?null:{style:{}}};
+  const screen=Object.assign(new EventTarget(),{classList:{toggle(){}},prepend(){}});
+  const window=new EventTarget();
+  const video=new Media();
+  const document=Object.assign(new EventTarget(),{
+    createElement:()=>video,querySelector:()=>null,getElementById:id=>id==='tv'?screen:ui
+  });
+  let loaded;
+  const ready=new Promise(resolve=>{loaded=resolve;});
+  const wasm={instantiate:async(...args)=>{
+    const instance=await WebAssembly.instantiate(...args);
+    setImmediate(loaded);
+    return instance;
+  }};
+  vm.runInNewContext(fs.readFileSync('app/bridge.js','utf8'),{
+    document,window,location:{protocol:'file:'},HTMLVideoElement:Media,HTMLImageElement:class {},
+    TextDecoder,TextEncoder,atob,WebAssembly:wasm,setTimeout:()=>0,clearTimeout,console
+  });
+  await ready;
+  const click=id=>{
+    const button=Object.assign(new EventTarget(),{closest:()=>({dataset:{action:id}})});
+    const event=new Event('click');
+    Object.defineProperty(event,'target',{value:button});
+    screen.dispatchEvent(event);
+  };
+  return {ui,video,click};
 }
 
-test('resume waits for seek ranges and respects a pause during loading',()=>{
-  const {player,video,item,open}=create();
-  open();
+test('resume waits for seek ranges and respects a pause during loading',async()=>{
+  const {video,ui,click}=await create();
+  click('open');
   video.readyState=1;
   video.send('loadedmetadata');
   video.send('timeupdate');
-  assert.equal(item.at,8);
   assert.ok(video.paused);
-  player.toggle();
-  player.jump(1);
+  click('quick');
+  click('jumpforward');
   video.seekable={length:1,start:()=>0,end:()=>video.duration};
   video.readyState=3;
   video.send('canplay');
   assert.ok(video.paused);
   assert.equal(video.currentTime,18);
   video.send('seeked');
-  assert.equal(item.at,18);
+  click('leave');
+  assert.match(ui.innerHTML,/Resume 0:18/);
 });
 
-test('a stream without seeking keeps the timestamp and permits a fresh start',()=>{
-  const {player,video,item,open}=create();
-  open();
+test('a stream without seeking keeps the timestamp and permits a fresh start',async()=>{
+  const {video,ui,click}=await create();
+  click('open');
   video.readyState=3;
   video.send('canplay');
-  assert.match(player.error,/seek/);
-  assert.ok(player.canRestart && video.paused);
-  player.close();
-  assert.equal(item.at,8);
-
-  const fresh=create(item.at);
-  fresh.open(true);
-  fresh.video.readyState=3;
-  fresh.video.send('canplay');
-  assert.equal(fresh.player.error,'');
-  assert.ok(fresh.player.playing);
-  assert.equal(fresh.item.at,0);
+  assert.match(ui.innerHTML,/cannot seek/);
+  assert.match(ui.innerHTML,/Start over/);
+  assert.ok(video.paused);
+  click('leave');
+  assert.match(ui.innerHTML,/Resume 0:08/);
+  click('restart');
+  video.send('canplay');
+  assert.doesNotMatch(ui.innerHTML,/cannot seek/);
+  assert.ok(!video.paused);
+  assert.equal(video.currentTime,0);
 });
 
 test('a rejected play request offers recovery without moving the playhead',async()=>{
-  const {player,video,open}=create(0);
+  const {video,ui,click}=await create();
   video.play=()=>Promise.reject({name:'NotAllowedError'});
-  open();
+  click('restart');
   await Promise.resolve();
-  assert.match(player.error,/blocked/);
-  assert.ok(!player.playing);
+  assert.match(ui.innerHTML,/blocked/);
+  assert.ok(video.paused);
   assert.equal(video.currentTime,0);
 });
 
 test('late events and play rejection after Back cannot change the viewer',async()=>{
-  const {player,video,changes,open}=create(0);
+  const {video,ui,click}=await create();
   let reject;
   video.play=()=>new Promise((_,fail)=>{reject=fail;});
-  open();
-  player.close();
+  click('restart');
+  click('leave');
+  const html=ui.innerHTML;
   video.send('error');
   video.send('playing');
   reject(new Error('interrupted'));
   await Promise.resolve();
-  assert.deepEqual(changes,[]);
-  assert.equal(player.error,'');
+  assert.equal(ui.innerHTML,html);
+  assert.match(html,/After Hours/);
 });
