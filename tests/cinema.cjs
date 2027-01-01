@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('fs');
+const checkFocus = require('./focus.cjs');
 const path = require('path');
 const assert = require('assert').strict;
 const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
@@ -7,7 +8,10 @@ module.exports = async ({win,evaluate,data}) => {
   const active = () => evaluate('document.querySelector("#tv .active")?.dataset.action');
   const displayed = sel=>evaluate('document.querySelector('+JSON.stringify(sel)+')?.innerText');
   const click = key => evaluate('document.querySelector("[data-action='+key+']").click()');
-  async function check(key){assert.equal(await active(),key);}
+  async function check(key){
+    assert.equal(await active(),key);
+    await checkFocus(evaluate,key);
+  }
   async function key(...keys){
     for(const k of keys) {
       const evt = k==='Back'?{key:'GoBack',keyCode:461}:{key:k};

@@ -2,6 +2,7 @@
 const {app,BrowserWindow} = require('electron');
 const {strict:assert} = require('assert');
 const fs = require('fs');
+const checkFocus = require('./focus.cjs');
 const path = require('path');
 const [direct,helper,server]=process.argv.slice(2);
 const origins=[direct,helper,server];
@@ -56,6 +57,7 @@ async function run(){
   async function check(id) {
     await until(active+'==='+JSON.stringify(id));
     assert.equal(await js('document.querySelectorAll(".active").length'),1);
+    await checkFocus(js,id);
   }
   async function shot(id) {
     await wait(120);
@@ -116,6 +118,19 @@ async function run(){
   await key('Enter');
   await check('address');
   await shot('address');
+  await key('ArrowDown'); await check('connect');
+  await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
+  const point=await js(`(()=>{
+    const r=document.querySelector('input').getBoundingClientRect();
+    return {x:r.x+r.width/2,y:r.y+r.height/2};
+  })()`);
+  const mouse=type=>wc.debugger.sendCommand('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+  await mouse('mouseMoved');
+  await checkFocus(js,'address',true);
+  await checkFocus(js,'connect');
+  await mouse('mousePressed'); await mouse('mouseReleased');
+  await wc.debugger.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+  await checkFocus(js,'address');
   await enterAddress('file:///not-a-server');
   assert.match(await text('[role=alert]'),/HTTP/);
   await enterAddress(server+'/device.xml');
@@ -170,6 +185,9 @@ async function run(){
   await check('row-0');
   assert.equal(await text('.feature h1'),'Twin <clip> & "waves"');
   await shot('trips');
+  await key('ArrowLeft'); await check('open');
+  assert.equal(await js('document.querySelector(".entry.selected").dataset.action'),'row-0');
+  await key('ArrowRight','ArrowRight'); await check('row-0');
   await play('first');
   await check('row-0');
   assert.match(await text('[data-action=open]'),/Resume/);

@@ -9,9 +9,7 @@ header{height:7.15vw;padding:0 4.35vw;border-bottom:1px solid var(--line);backgr
 .brand span{color:#aaa9b1;font-weight:400;margin-left:.68vw}
 .browser{margin-left:auto;color:var(--muted);font:1.08vw 'SF Mono',Menlo,monospace}
 #res:before{content:'·';padding:0 1vw}
-button{color:inherit;background:#1a1b20;border:.09vw solid #393940;border-radius:.85vw;height:4.85vw;padding:0 1.55vw;font:550 1.42vw -apple-system,BlinkMacSystemFont,Arial,sans-serif;justify-content:center;cursor:pointer;transition:background .12s}
-button:hover{background:#2c2d33}
-button:focus{outline:none;box-shadow:0 0 0 .26vw #111114,0 0 0 .43vw #fff;position:relative;z-index:1}
+button{color:inherit;background:#1a1b20;border:.09vw solid #393940;border-radius:.85vw;height:4.85vw;padding:0 1.55vw;font:550 1.42vw -apple-system,BlinkMacSystemFont,Arial,sans-serif;justify-content:center;cursor:pointer}
 button:active{transform:translateY(.08vw)}
 button svg{width:1.6vw;height:1.6vw;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-right:.8vw}
 #profile,#calibrate{height:3.34vw;font-size:1.25vw;margin-left:2.25vw;border-radius:2vw;padding:0 1.4vw}
@@ -35,12 +33,13 @@ footer{padding:1.8vw 4.4vw 1.55vw;border-top:1px solid var(--line)}
 .control{margin-right:1.75vw}label{display:block;margin-bottom:.75vw;color:var(--muted)}
 .stepper{background:#1a1b20;border:.09vw solid #393940;border-radius:.85vw}
 .stepper button{border:0;background:transparent;height:4.68vw;min-width:4.52vw;font-size:1.92vw;padding:0;color:#c0bfc6}
-.stepper button:hover{background:#2c2d33}
 .stepper button:nth-child(2){font-size:1.48vw;color:#fff;min-width:13.12vw;border-left:1px solid #33333b;border-right:1px solid #33333b;border-radius:0}
 #mode{min-width:9.9vw}
 #pause{margin-left:auto;margin-right:1.35vw;width:13vw}
 .primary{background:#ff775e;color:#1b0c09;border:none;font-weight:620;padding:0 2vw}
-.primary:hover{background:#ff947f}
+button:hover,.stepper button:hover,#calibrate:hover{background:#97634f;color:#fff;border-color:transparent}
+button:focus,.stepper button:focus,#calibrate:focus{outline:none;background:#fff3e9;color:#171514;border-color:transparent}
+#profile:hover svg:last-child,#profile:focus svg:last-child{color:inherit}
 .hints{font-size:1.05vw;color:#aba9b1;justify-content:space-between;margin-top:1.7vw}
 kbd{font:1vw -apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:.14vw .42vw;margin-right:.22vw;border:1px solid #4b4b55;border-radius:.32vw}
 kbd:nth-child(n+3){margin-left:1vw}
