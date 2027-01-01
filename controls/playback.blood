@@ -47,8 +47,8 @@ fn finish_seek(mut a: App, commit: bool) needs { Browser } {
     a.viewer.tv.preview = -1
     if commit { seek_to(mut a.viewer,ms) }
     if a.viewer.tv.resume {
-        // Calling play at the exact end would restart the file in Chromium.
-        if commit && ms >= current(a.viewer).duration { a.viewer.tv.paused = false }
+        // Before metadata arrives play() records the intent for prepare().
+        if commit && a.viewer.ready && ms >= current(a.viewer).duration { a.viewer.tv.paused = false }
         else { play(mut a.viewer) }
     }
     a.focus = "quick"
@@ -181,8 +181,6 @@ fn media_key(key: str, code: i32) -> str {
 }
 
 fn media_command(mut a: App, id: str, held: bool) needs { Browser } {
-    let scan = id == "jumpback" || id == "jumpforward"
-    if held && !scan { return }
     if id == "leave" {
         back(mut a)
         return
@@ -190,7 +188,7 @@ fn media_command(mut a: App, id: str, held: bool) needs { Browser } {
     stop_countdown(mut a)
     a.viewer.tv.panel = ""
     a.focus = "quick"
-    if scan { skip(mut a,if id == "jumpback" { -1 } else { 1 },held) }
+    if id == "jumpback" || id == "jumpforward" { skip(mut a,if id == "jumpback" { -1 } else { 1 },held) }
     else if a.viewer.tv.preview >= 0 && id != "prev" && id != "next" {
         a.viewer.tv.resume = id != "pause"
         finish_seek(mut a,true)

@@ -91,7 +91,8 @@ function primitives(screen,ui,assets,send) {
     focus,
     countdown(seconds) {
       // Keep the pressed Cancel/Play now button mounted across timer ticks.
-      ui.querySelector('.upnext .kicker span').textContent=seconds;
+      const label=ui.querySelector('.upnext .kicker span');
+      if (label) label.textContent=seconds;
     },
     scroll_details(direction) {
       const body=ui.querySelector('.details-body');

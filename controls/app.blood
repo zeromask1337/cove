@@ -454,6 +454,7 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
     if viewing(a) && video(a.viewer) && a.viewer.error == "" && !is_back && key != "Backspace" {
         let id = media_key(key,code)
         if dir == "" && id == "" && !enter_key && key != " " { return false }
+        if repeated && dir == "" && id != "jumpback" && id != "jumpforward" { return true }
         a.viewer.tv.hidden = false
         if id != "" { media_command(mut a,id,repeated) }
         else if dir != "" {
@@ -468,7 +469,7 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
                 return true
             }
         }
-        else if !repeated {
+        else {
             let focused = a.focus.clone()
             activate(mut a,focused)
         }

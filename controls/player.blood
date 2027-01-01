@@ -80,7 +80,12 @@ fn prepare(mut v: Viewer) needs { Browser } {
     v.ready = true
     let ms = v.target
     if ms > 0 { seek_to(mut v,ms) } else { sync_time(mut v,false) }
-    if v.deferred { play(mut v) }
+    if v.deferred {
+        // The catalog can disagree with the decoder. Playing at EOF restarts
+        // the file in Chromium, so leave a true endpoint to seeked/ended.
+        v.deferred = false
+        if ms < current(v).duration { play(mut v) }
+    }
 }
 
 fn media_event(mut v: Viewer, event: str) needs { Browser } {
