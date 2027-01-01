@@ -8,12 +8,14 @@
     "start": "bash scripts/desktop.sh nano --app ./app",
     "build": "bash scripts/build.sh && npm run export",
     "export": "node scripts/pack.cjs",
-    "test": "node --test tests/*.test.cjs && bash scripts/desktop.sh --test nano --app ./app",
+    "test": "node --test tests/*.test.cjs && bash scripts/desktop.sh --test nano --app ./app && npm run test:network",
     "lab": "bash scripts/desktop.sh",
     "lab:build": "bash scripts/build.sh --lab",
     "lab:test": "bash scripts/desktop.sh --test",
     "measure": "bash scripts/desktop.sh --measure",
     "fit": "bash scripts/desktop.sh --fit",
-    "calibrate": "node scripts/calibrate.mjs"
+    "calibrate": "node scripts/calibrate.mjs",
+    "tv": "node scripts/tv.cjs",
+    "test:network": "node --test tests/network.cjs"
   }
 }

@@ -29,7 +29,7 @@ window.CovePlayback = class CovePlayback {
     const video = this.video = document.createElement('video');
     video.playsInline = true;
     video.preload = 'auto';
-    video.poster = item.poster;
+    if (item.poster) video.poster = item.poster;
     video.setAttribute('aria-label', item.title);
 
     // Events queued by a previous selection must never update its successor.
@@ -62,7 +62,15 @@ window.CovePlayback = class CovePlayback {
       this.sync();
       this.status('');
     });
-    on('error', () => this.fail(mediaErrors[video.error?.code] || 'Unable to open this video.'));
+    on('error', () => {
+      // Chromium 87 also dispatches error here for a missing poster, with no
+      // MediaError. The stream can still be loading and perfectly playable.
+      if (!video.error && video.poster) {
+        video.removeAttribute('poster');
+        return;
+      }
+      this.fail(mediaErrors[video.error?.code] || 'Unable to open this video.');
+    });
   }
 
   open(host, fromStart, autoplay) {

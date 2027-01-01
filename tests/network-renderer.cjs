@@ -1,0 +1,245 @@
+'use strict';
+const {app,BrowserWindow} = require('electron');
+const {strict:assert} = require('assert');
+const fs = require('fs');
+const path = require('path');
+const [demo,helper,server]=process.argv.slice(2);
+const origins=[demo,helper,server];
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const dir=path.join(__dirname,'../.local');
+fs.mkdirSync(dir,{recursive:true});
+app.setPath('userData',path.join(dir,'network-test'));
+app.enableSandbox();
+if(app.dock) app.dock.hide();
+
+async function run(){
+  assert.ok(origins.every(origin=>/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)));
+  const win=new BrowserWindow({show:false,width:1920,height:1080,useContentSize:true,
+    webPreferences:{nodeIntegration:false,contextIsolation:true,enableRemoteModule:false,
+      sandbox:true,webSecurity:true,backgroundThrottling:false,partition:'network-test'}});
+  const wc=win.webContents;
+  const outside=[];
+  wc.session.webRequest.onBeforeRequest((req,done)=>{
+    const allowed=origins.includes(new URL(req.url).origin) || req.url.startsWith('data:');
+    if(!allowed) outside.push(req.url.slice(0,100));
+    done({cancel:!allowed});
+  });
+  wc.session.setPermissionRequestHandler((wc,p,done)=>done(false));
+  wc.on('will-navigate',e=>e.preventDefault());
+  wc.on('new-window',e=>e.preventDefault());
+  wc.on('console-message',(_,level,message)=>{
+    if(level>=3 && !/CORS|Failed to load resource/.test(message)) console.error(message);
+  });
+  wc.debugger.attach('1.3');
+  const js=code=>wc.executeJavaScript(code,true);
+  await win.loadURL('about:blank');
+  await wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride',{
+    width:1920,height:1080,screenWidth:1920,screenHeight:1080,mobile:false,deviceScaleFactor:1});
+  async function key(...keys){
+    for(const k of keys) {
+      const evt=k==='Back'?{keyCode:461}:typeof k==='number'?{keyCode:k}:{key:k};
+      await js('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,cancelable:true,...'+JSON.stringify(evt)+'}))');
+    }
+  }
+  const click=id=>js('document.querySelector("[data-action='+id+']").click()');
+  const active='document.activeElement.dataset.action';
+  const text=sel=>js('document.querySelector('+JSON.stringify(sel)+')?.textContent');
+  const contents=()=>js('document.body.innerText');
+  async function until(code){
+    const limit=Date.now()+12000;
+    do{
+      if(await js(code)) return;
+      await wait(50);
+    }while(Date.now()<limit);
+    throw Error('Timed out waiting for '+code+'\nFocus '+await js(active)+'\n'+await contents());
+  }
+  async function check(id) {
+    await until(active+'==='+JSON.stringify(id));
+    assert.equal(await js('document.querySelectorAll(".active").length'),1);
+  }
+  async function shot(id) {
+    await wait(120);
+    const overflow=await js(`[...document.querySelectorAll('button,input,h1')].filter(el=>{
+      const r=el.getBoundingClientRect();
+      return r.x<24 || r.y<24 || r.right>1896 || r.bottom>1056 || el.scrollWidth>el.clientWidth+3;
+    }).map(el=>[el.dataset.action,el.innerText,el.scrollWidth,el.clientWidth])`);
+    const captured=await wc.capturePage();
+    fs.writeFileSync(path.join(dir,'cove-network-'+id+'.png'),captured.toPNG());
+    assert.deepEqual(overflow,[],id+' overflows '+JSON.stringify(overflow));
+  }
+  const enterAddress=async url=>{
+    await js('document.querySelector("input").value='+JSON.stringify(url)+'; document.querySelector("input").dispatchEvent(new Event("input",{bubbles:true}))');
+    await key('Enter');
+  };
+  async function sources(){
+    await check('open');
+    await key(38,39,39,39);
+    await check('source');
+    await key(13);
+    await check('network');
+  }
+  async function root(){
+    await check('row-1');
+    assert.equal(await text('.feature h1'),'Browse Folders');
+    await key('Enter');
+    await check('row-0');
+    assert.equal(await text('.feature h1'),'Empty');
+    assert.match(await text('.directory-path span'),/1–3 of 9/);
+  }
+  async function trips(){
+    await key('ArrowRight','Enter');
+    await check('row-0');
+    assert.equal(await text('.feature h1'),'Retry here');
+    await key('ArrowDown','Enter');
+    await check('row-0');
+    assert.equal(await text('.feature h1'),'Twin <clip> & "waves"');
+    assert.equal(await js('document.querySelectorAll(".entry").length'),6);
+    assert.equal(await js('!!document.querySelector("clip")'),false);
+  }
+  async function play(id) {
+    await key('Enter');
+    await check('quick');
+    await until(`(()=>{const v=document.querySelector('video');return v && v.readyState>=2 && v.videoWidth===640 &&
+      !v.paused && v.currentTime>0.15 && v.webkitDecodedFrameCount>0;})()`);
+    assert.equal(await js('document.querySelector("video").src'),server+'/media/sunset.webm?id='+id+'&part=1');
+    await key('Enter');
+    await until('document.querySelector("video").paused');
+    const before=await js('document.querySelector("video").currentTime');
+    await key('ArrowRight');
+    await until('!document.querySelector("video").seeking && Math.abs(document.querySelector("video").currentTime-'+(before+10)+')<0.1');
+    await key('Back');
+    assert.ok(!await js('document.querySelector("video")'));
+  }
+
+  await win.loadURL(demo);
+  assert.ok(await js('navigator.userAgent.includes("Chrome/87.") && typeof require==="undefined"'));
+  assert.deepEqual(await js('[innerWidth,innerHeight]'),[1920,1080]);
+  await sources();
+  await shot('sources');
+  await key('Enter');
+  await check('address');
+  await shot('address');
+  await enterAddress('file:///not-a-server');
+  assert.match(await text('[role=alert]'),/HTTP/);
+  await enterAddress(server+'/device.xml');
+  await root();
+  assert.match(await text('.directory-path strong'),/Keenetic & TV/);
+  await key('Enter');
+  await until('document.querySelector("[role=status]").innerText.includes("empty")');
+  await key('Back','ArrowDown','Enter');
+  assert.match(await contents(),/Loading folder/);
+  await key('Back');
+  await check('row-1');
+  await wait(960);
+  assert.equal(await text('.feature h1'),'Slow');
+  await key('ArrowRight','Enter');
+  await check('row-0');
+  await key('Enter');
+  await check('browse-retry');
+  assert.match(await text('[role=alert]'),/no longer/);
+  await shot('error');
+  await key('Enter');
+  await until('document.querySelector("[role=status]").innerText.includes("empty")');
+  await key('Back','ArrowRight','Enter');
+  await until('document.querySelector("[role=status]").innerText.includes("No videos")');
+  await click('prevpage');
+  await check('row-0');
+  await key('ArrowDown','Enter');
+  await check('row-0');
+  assert.equal(await text('.feature h1'),'Twin <clip> & "waves"');
+  await shot('trips');
+  await play('first');
+  await check('row-0');
+  assert.match(await text('[data-action=open]'),/Resume/);
+  await key('ArrowLeft','ArrowRight','ArrowRight','Enter');
+  await check('fav');
+  assert.equal(await js('document.querySelector("[data-action=fav]").getAttribute("aria-pressed")'),'true');
+  await key('ArrowRight','ArrowDown','ArrowDown','ArrowDown');
+  await check('row-3');
+  assert.equal(await text('[data-action=open]'),'Play video');
+  await play('second');
+  await check('row-3');
+  await key('ArrowDown');
+  await shot('long-title');
+  assert.match(await text('.feature h1'),/….*#37$/);
+  await key('Enter');
+  await check('row-0');
+  await js('history.back()');
+  await check('row-4');
+  await key('ArrowDown','Enter');
+  await check('retry');
+  await key('Enter');
+  await until('document.querySelector(".viewpicture img")?.naturalWidth>0');
+  await key('Back');
+  await check('row-5');
+  await click('row-1');
+  await until('document.querySelector(".viewpicture img")?.naturalWidth>0');
+  assert.equal(await js('document.querySelector(".viewpicture img").src'),server+'/media/lake.webp');
+  await key('ArrowRight');
+  await until('document.querySelector(".viewpicture img")?.naturalWidth>0');
+  assert.equal(await js('document.querySelector(".viewpicture img").src'),server+'/media/trees.webp');
+  await key('Back');
+  await check('row-2');
+  await click('nav-stars');
+  await check('row-0');
+  assert.match(await text('[data-action=open]'),/Resume/);
+  await key('Enter');
+  await until('document.querySelector("video")?.currentTime>=10 && !document.querySelector("video").paused');
+  assert.match(await js('document.querySelector("video").src'),/id=first&/);
+  await key('Back');
+  await key('Back');
+  await check('row-2');
+  await click('nav-videos');
+  assert.equal(await js('document.querySelectorAll(".entry").length'),3);
+  await click('nav-folders');
+  await key('Back');
+  await check('row-1');
+  assert.equal(await text('.feature h1'),'Trips & family');
+  assert.match(await text('.directory-path span'),/4–6 of 9/);
+  await key('Back');
+  await check('row-1');
+  await key('Back','ArrowDown','Enter');
+  await check('open');
+  assert.equal(await text('.hero h1'),'After Hours');
+  console.log('Direct SOAP, nested folders, Back, paging, photo retry, duplicate titles and HTTP video passed.');
+
+  const probe=(path,id='0')=>js(`(async()=>{
+    try{return await new CoveDLNA.Source('${server}${path}').list('${id}',0);}
+    catch(e){return e.message;}
+  })()`);
+  assert.match(await probe('/upnp/invalid'),/invalid XML/);
+  assert.match(await probe('/upnp/other'),/No ContentDirectory/);
+  const unknown=await probe('/device.xml','unknown');
+  assert.equal(unknown.total,null);
+  assert.equal(unknown.next,1);
+  const page=await probe('/device.xml','trips');
+  assert.equal(page.items[0].seconds,36);
+  assert.equal(page.items[1].quality,'1600 × 1080');
+  assert.notEqual(page.items[0].id,page.items[3].id);
+  assert.equal(page.items[0].id,(await probe('/device.xml','trips')).items[0].id);
+  await sources();
+  await key('Enter');
+  await click('mode');
+  await enterAddress(server+'/ctl/ContentDir');
+  await check('browse-retry');
+  assert.match(await text('[role=alert]'),/helper/);
+  await win.loadURL(helper);
+  await sources();
+  await key('Enter');
+  await root();
+  await trips();
+  await play('first');
+  await check('row-0');
+  await key('ArrowDown','Enter');
+  await until('document.querySelector(".viewpicture img")?.naturalWidth>0');
+  await key('Enter');
+  await until('document.querySelector(".viewpicture img")?.src.endsWith("/trees.webp")');
+  await key('Enter');
+  await key('Back','Back');
+  await check('row-1');
+  assert.deepEqual(outside,[]);
+  console.log('CORS-blocked control endpoint works via the fixed helper. Media reached the player directly.');
+}
+function fail(error){console.error(error.stack || error);app.exit(1);}
+setTimeout(()=>fail(Error('Network suite timeout')),90000);
+app.whenReady().then(run).then(()=>app.quit()).catch(fail);

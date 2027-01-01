@@ -98,3 +98,52 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv.cinema .restart{background:#16191dc4;border:.1vw solid #ffffff57}
 #tv .restart svg{height:1.76vw;width:1.76vw}
 #tv.sliding:not(.show-tools) .viewerinfo,#tv.sliding:not(.show-tools) .transport,#tv.sliding:not(.show-tools) .viewpicture:after{opacity:0;transition:opacity .4s;pointer-events:none}
+
+/* Sources and the DLNA folder view share Cinema's warm focus and title type. */
+#tv .source{min-height:3vw;padding:0 .4vw}
+#tv .source svg:last-child{width:1.55vw;color:var(--accent)}
+#tv .chooser{position:absolute;inset:0;padding:7vw 22vw;background:linear-gradient(100deg,#0d0e13f7,#0d0e13c9);display:flex;flex-direction:column;justify-content:center;gap:1.42vw}
+#tv .chooser h1{font:normal 4.3vw/1.1 Georgia,serif;letter-spacing:-.19vw;color:#fff7ec;margin-bottom:1vw}
+#tv .choice{padding:1.65vw 1.8vw;background:#23262aee;border:.1vw solid #ffffff20;gap:1.7vw;text-align:left;border-radius:1vw}
+#tv .choice.active{background:#373032}
+#tv .choice>svg:first-child{color:var(--accent);height:2.5vw;width:2.5vw}
+#tv .choice span{flex:1}
+#tv .choice strong{font-size:1.88vw;font-weight:580}
+#tv .choice small{display:block;color:var(--soft);font-size:1.38vw;font-weight:400;margin-top:.36vw}
+#tv .choice em{font-size:1.22vw;font-style:normal;color:var(--accent)}
+#tv .chooser .actions{margin-top:1vw}
+#tv .chooser input{font:inherit;letter-spacing:0;border:.1vw solid #ffffff38;background:#16181e;color:#fff;border-radius:.72vw;padding:1.2vw;user-select:text}
+#tv .chooser input.active{outline:.25vw solid var(--accent);outline-offset:.25vw}
+#tv .chooser p{font-size:1.38vw;color:var(--soft)}
+#tv .chooser p[role=alert]{color:var(--accent)}
+#tv.directory{background:radial-gradient(ellipse at 12% 50%,#392d2b,transparent 58%),var(--bg)}
+#tv.directory nav{margin-left:4vw;gap:2.3vw}
+#tv .network-art{inset:0 40% 0 0;background:none}
+#tv .network-art:after{background:linear-gradient(90deg,transparent 15%,#0d0e13 100%),linear-gradient(0deg,#0d0e13 5%,#0d0e1388 55%,#0d0e13 98%)}
+#tv .network-art:empty:after{display:none}
+#tv .directory-path{position:relative;display:flex;align-items:center;margin:0 4.25vw;gap:1.6vw;height:4vw}
+#tv .directory-path strong{font-size:1.56vw;font-weight:530;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tv .directory-path span{margin-left:auto;color:var(--soft);font-size:1.34vw;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tv .up,#tv .page-link{padding:.75vw 1.15vw;background:#ffffff10;font-size:1.4vw;min-height:3.3vw}
+#tv .feature{position:absolute;left:4.25vw;top:15vw;bottom:9vw;width:41vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+#tv .feature .kicker svg{width:2.15vw;height:2.15vw}
+#tv .feature h1{font:normal 3.64vw/1.11 Georgia,serif;letter-spacing:-.13vw;margin:1.4vw 0;color:#fff7ec;text-shadow:0 .12vw 1.65vw #0004}
+#tv .feature h1,#tv .failure h1,#tv .viewerinfo h1,#tv .directory-note .kicker{max-width:100%;display:-webkit-box;overflow:hidden;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#tv .feature .actions{margin-top:2.4vw}
+#tv .feature .primary{padding:0 1.65vw}
+#tv .feature .primary,#tv .feature .restart{font-size:1.5vw}
+#tv .listing{position:absolute;top:14.25vw;right:4.25vw;left:48vw;display:grid;grid-template-columns:100%;gap:.76vw}
+#tv .entry{width:100%;height:4.85vw;padding:0 1.3vw;gap:1.2vw;background:#ffffff0b}
+#tv .entry.selected{background:#43302b}
+#tv .entry svg{color:var(--accent)}
+#tv .entry strong{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:510;font-size:1.56vw}
+#tv .entry span{color:var(--soft);font-size:1.26vw;font-variant-numeric:tabular-nums}
+#tv .pages{position:absolute;right:4.25vw;bottom:3.1vw;display:flex;gap:1.25vw}
+#tv .empty.directory-note{position:absolute;inset:13vw 8vw 8vw;text-align:center}
+#tv .empty.directory-note:only-child{inset:5vw 16vw}
+#tv .directory-note p{max-width:60vw}
+#tv .directory-note .actions{margin-top:1vw}
+#tv .directory-note .primary{margin:0}
+#tv .viewerinfo>div{max-width:84vw}
+#tv .viewerinfo h1{-webkit-line-clamp:2}
+#tv .failure h1{max-width:80vw;text-align:center}
