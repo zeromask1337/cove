@@ -303,7 +303,7 @@ fn draw(mut a: App) needs { Browser } {
     if viewing(a) && video(a.viewer) && a.viewer.error == "" {
         if a.viewer.tv.panel == "" && a.viewer.tv.countdown == 0 { progress(a.viewer) }
         Browser.tools(!a.viewer.tv.hidden)
-        video_timer(a.viewer)
+        video_timer(a)
     }
 }
 
@@ -336,7 +336,7 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         if viewing(a) && video(a.viewer) {
             a.viewer.tv.hidden = false
             Browser.tools(true)
-            video_timer(a.viewer)
+            video_timer(a)
         } else { reveal(a) }
         return false
     } else if name == "back" { go_back(mut a) }
@@ -428,23 +428,26 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
     if viewing(a) && video(a.viewer) && a.viewer.error == "" && !is_back && key != "Backspace" {
         let id = media_key(key,code)
         if dir == "" && id == "" && !enter_key && key != " " { return false }
-        let scan = id == "jumpback" || id == "jumpforward"
+        let scan = id == "rewind" || id == "forward"
         if repeated && dir == "" && !scan { return true }
+        let hidden = a.viewer.tv.hidden
         a.viewer.tv.hidden = false
         if dir != "" || scan {
             let preview = a.viewer.tv.preview >= 0
             let panel = a.viewer.tv.panel.clone()
             if scan { media_command(mut a,id,repeated) }
+            else if hidden && (dir == "up" || dir == "down") { a.focus = "toggle" }
             else { video_move(mut a,dir,repeated) }
             if (!scan || preview) && panel == a.viewer.tv.panel && preview == (a.viewer.tv.preview >= 0) {
                 Browser.tools(true)
                 Browser.focus(a.focus)
                 if preview { progress(a.viewer) }
-                video_timer(a.viewer)
+                video_timer(a)
                 return true
             }
         }
         else if id != "" { media_command(mut a,id,false) }
+        else if a.focus == "description" { a.focus = "toggle" }
         else {
             let focused = a.focus.clone()
             activate(mut a,focused)

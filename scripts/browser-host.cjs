@@ -89,13 +89,18 @@ function primitives(screen,ui,send) {
     for (const b of ui.querySelectorAll('[data-action]')) {
       b.classList.toggle('active',b.dataset.action===key);
     }
+    screen.classList.toggle('reading',key==='description');
     const active=ui.querySelector('.active');
+    if (key==='description' && active) {
+      // Fit the player above the actual text, even for a single line.
+      screen.style.setProperty('--description-height',100*active.offsetHeight/innerWidth+'vw');
+    }
     settingFocus=true;
     try { active?.focus({preventScroll:true}); }
     finally { settingFocus=false; }
     if (active?.closest('.panel')) active.scrollIntoView({block:'nearest'});
   }
-  const details='[data-panel="details"] section';
+  const details='.description-copy';
   return {
     focus,
     countdown(seconds) {
@@ -105,26 +110,27 @@ function primitives(screen,ui,send) {
     },
     scroll_details(direction) {
       const body=ui.querySelector(details);
-      if (body) body.scrollTop+=direction*Math.floor(body.clientHeight*0.8);
+      if (!body) return false;
+      const top=body.scrollTop;
+      body.scrollTop+=direction*Math.floor(body.clientHeight*0.8);
+      return body.scrollTop!==top;
     },
     render(css,html,key,back) {
       const top=ui.querySelector(details)?.scrollTop;
       screen.className=css;
       ui.innerHTML=html;
-      if (top) ui.querySelector(details)?.scrollTo(0,top);
       fit(ui.querySelector('.feature h1,.viewerinfo h1'));
       if (media instanceof HTMLImageElement) ui.querySelector('.viewpicture')?.append(media);
       focus(key);
+      if (top && key==='description') ui.querySelector(details)?.scrollTo(0,top);
       if (back && location.protocol.startsWith('http') && !history.state?.cove) history.pushState({cove:true},'');
     },
     status(text) { document.getElementById('status').textContent=text; },
     progress(elapsed,duration,fraction) {
-      ui.querySelector('#elapsed').textContent=elapsed;
+      (ui.querySelector('#preview-time') || ui.querySelector('#elapsed')).textContent=elapsed;
       ui.querySelector('#duration').textContent=duration;
-      const preview=ui.querySelector('#preview-time');
-      if (preview) preview.textContent=elapsed;
-      ui.querySelector('.timebar i').style.width=fraction/10+'%';
       const slider=ui.querySelector('.timeline');
+      slider.style.setProperty('--position',fraction/10+'%');
       slider.setAttribute?.('aria-valuenow',fraction/10);
       slider.setAttribute?.('aria-valuetext',elapsed+' / '+duration);
       const ranges=media.buffered;

@@ -22,8 +22,7 @@ fn side_panel(mut rows: Vec<Vec<str>>, v: Viewer, autoplay: bool) -> str needs {
         "speed" => "Playback speed",
         "audio" => "Audio track",
         "captions" => "Captions",
-        "queue" => "More videos",
-        _ => "Video details"
+        _ => "More videos"
     }
     rows.push(row(["panel-back"]))
     let out = "<aside class='panel' data-panel='$name'><div>${button("panel-back",icon("left"),"disc","Back")}<h2>$title</h2></div><section>"
@@ -57,20 +56,12 @@ fn side_panel(mut rows: Vec<Vec<str>>, v: Viewer, autoplay: bool) -> str needs {
         for i in 0..Browser.media("audio") {
             out.push(option_row(mut rows,"sound-$i",result(Browser.track(name,i)),mark(audio == i)))
         }
-    } else if name == "queue" {
+    } else {
         for i in 0..v.sequence.len() {
             if i == v.index { continue }
             let t = v.sequence[i]
             out.push(option_row(mut rows,"watch-$i","${i+1}   ${t.title}",info(t)))
         }
-    } else {
-        let t = current(v)
-        let h = Browser.media("videoHeight")
-        let size = if h > 0 { "${Browser.media("videoWidth")} × $h" } else { t.quality.clone() }
-        out.push("<h3 dir='auto'>${escape(t.title)}</h3>")
-        out.push(specs([info(t),size]))
-        out.push("<p>Video ${v.index+1} of ${v.sequence.len()}</p>")
-        out.push("<p>${escape(t.description)}</p>")
     }
     "$out</section><p role='status'>${escape(v.tv.warning)}</p></aside>"
 }
@@ -91,45 +82,47 @@ fn watch_ui(mut rows: Vec<Vec<str>>, v: Viewer, autoplay: bool) -> str needs { B
     }
 
     let t = current(v)
-    let out = "<div class='watch'><div class='viewerinfo'><div><h1 dir='auto'>${escape(t.title)}</h1></div><span>${logo()}</span></div>"
+    let h = Browser.media("videoHeight")
+    let size = if h > 0 { "${Browser.media("videoWidth")} × $h" } else { t.quality.clone() }
+    let metadata = specs(["Video ${v.index+1} of ${v.sequence.len()}",size])
+    let out = "<div class='watch'><div class='viewerinfo'><div><h1 dir='auto'>${escape(t.title)}</h1>$metadata</div></div>"
     out.push("<section class='deck'><p class='notice' role='status'>${escape(v.notice)}</p>")
     rows.push(row(["quick"]))
     let preview = if v.tv.preview >= 0 { "<strong id='preview-time'></strong>" } else { "" }
-    let bar = "<div class='line'><b></b><i>$preview</i></div>"
+    let position = if v.tv.preview >= 0 { stamp(elapsed(v)) } else { "" }
+    let bar = "<div class='line'><b></b><i></i>$preview</div>"
     let seek = "<button type='button' class='timeline' role='slider' aria-label='Seek' data-action='quick'>$bar</button>"
-    out.push("<div class='timebar'><span id='elapsed'></span>$seek<span id='duration'></span></div>")
-    if v.tv.preview >= 0 {
-        rows.push(row(["confirm-seek","cancel-seek"]))
-        out.push("<div class='actions seeking'>${btn("confirm-seek","OK · Seek","pill")}${btn("cancel-seek","Back · Cancel","pill")}</div>")
-    } else {
-        let keys = Vec.new<str>()
-        let tools = "<div class='deckrow'><div class='actions'>"
-        tools.push(control(mut keys,"leave","back","Back to library"))
-        keys.push("details")
-        tools.push(btn("details","${icon("info")}Details","pill"))
-        tools.push(control(mut keys,"fromstart","reset","Start over"))
-        tools.push("</div><div class='actions'>")
-        if v.index > 0 { tools.push(control(mut keys,"prev","prev","Previous video")) }
-        else { tools.push("<span class='spacer-disc'></span>") }
-        tools.push(control(mut keys,"jumpback","rewind","Back ten seconds"))
-        let ended = Browser.media("ended") != 0
-        let glyph = if ended { "reset" } else if playing(v) { "pause" } else { "play" }
-        let label = if ended { "Replay" } else if playing(v) { "Pause" } else { "Play" }
-        tools.push(control(mut keys,"toggle",glyph,label))
-        tools.push(control(mut keys,"jumpforward","forward","Forward ten seconds"))
-        if has_next(v) { tools.push(control(mut keys,"next","next","Next video")) }
-        else { tools.push("<span class='spacer-disc'></span>") }
-        tools.push("</div><div class='actions'>")
-        keys.push("fav")
-        tools.push(heart(t))
-        if Browser.media("captions") > 0 { tools.push(control(mut keys,"captions","cc","Captions")) }
-        tools.push(control(mut keys,"settings","settings","Settings"))
-        rows.push(move keys)
-        out.push("$tools</div></div>")
-        if v.sequence.len() > 1 {
-            rows.push(row(["queue"]))
-            out.push(btn("queue","More videos ${icon("down")}","more-videos"))
-        }
+    out.push("<div class='timebar'><span id='elapsed'>$position</span>$seek<span id='duration'></span></div>")
+    if v.tv.preview >= 0 { return "$out</section></div>" }
+
+    let keys = Vec.new<str>()
+    let tools = "<div class='deckrow'><div class='actions'>"
+    tools.push(control(mut keys,"leave","back","Back to library"))
+    if v.sequence.len() > 1 {
+        keys.push("queue")
+        tools.push(btn("queue","More videos","pill"))
     }
-    "$out</section></div>"
+    tools.push(control(mut keys,"fromstart","reset","Start over"))
+    tools.push("</div><div class='actions transport-keys'>")
+    if v.index > 0 { tools.push(control(mut keys,"prev","prev","Previous video")) }
+    let ended = Browser.media("ended") != 0
+    let glyph = if ended { "reset" } else if playing(v) { "pause" } else { "play" }
+    let label = if ended { "Replay" } else if playing(v) { "Pause" } else { "Play" }
+    tools.push(control(mut keys,"toggle",glyph,label))
+    if has_next(v) { tools.push(control(mut keys,"next","next","Next video")) }
+    tools.push("</div><div class='actions'>")
+    keys.push("fav")
+    tools.push(heart(t))
+    tools.push("<div class='actions preferences'>")
+    if Browser.media("captions") > 0 { tools.push(control(mut keys,"captions","cc","Captions")) }
+    tools.push(control(mut keys,"settings","settings","Settings"))
+    rows.push(move keys)
+    out.push("$tools</div></div></div></section>")
+
+    rows.push(row(["description"]))
+    let copy = if t.description == "" { "No description available." } else { escape(t.description) }
+    let heading = "<strong>Description ${icon("down")}</strong>"
+    let body = "<span class='description-copy' dir='auto'>$copy</span>"
+    let description = btn("description","$heading$body","description")
+    "$out<section class='below' aria-label='Video description'>$description</section></div>"
 }

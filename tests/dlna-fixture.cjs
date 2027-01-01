@@ -20,8 +20,11 @@ const thumb = resource('/media/thumbnail','image/jpeg','resolution="80x80"','DLN
 const photo = (id,title,path)=>item(id,title,'imageItem.photo',
   thumb+resource(path,'image/webp','resolution="1600x1080"'));
 const audio = item('audio','Sound','audioItem.musicTrack',resource('/music.mp3','audio/mpeg')+thumb);
+const description = id=>id==='second'?'':id==='first'?
+  '<dc:description>Waves &amp; sky\n'+('A quiet evening on the shore. '.repeat(60))+'&lt;end&gt;</dc:description>':
+  '<upnp:longDescription>Waves &amp; sky</upnp:longDescription>';
 const movie = (id,extra='')=>item(id,'Twin <clip> & "waves"','videoItem.movie',
-  '<dc:description>Waves &amp; sky</dc:description>'+thumb+resource('/captions.vtt','text/vtt')+resource('/media/sunset.webm?id='+id+'&part=1','video/webm',extra));
+  description(id)+thumb+resource('/captions.vtt','text/vtt')+resource('/media/sunset.webm?id='+id+'&part=1','video/webm',extra));
 const tree = new Map([
   ['0',[folder('music','Music'),folder(rootFolder,'Browse Folders',9),folder('video','Video'),folder('unknown','Unknown total')]],
   [rootFolder,[folder('empty','Empty',0),folder('slow','Slow'),audio,
