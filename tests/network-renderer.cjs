@@ -56,7 +56,7 @@ async function run(){
   }
   async function check(id) {
     await until(active+'==='+JSON.stringify(id));
-    assert.equal(await js('document.querySelectorAll(".active").length'),1);
+    assert.deepEqual(await js('[...document.querySelectorAll(".active")].map(el=>el.dataset.action)'),[id]);
     await checkFocus(js,id);
   }
   async function shot(id) {
@@ -137,7 +137,14 @@ async function run(){
   await checkFocus(js,'connect');
   await mouse('mousePressed'); await mouse('mouseReleased');
   await wc.debugger.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
-  await checkFocus(js,'address');
+  await check('address');
+  // Tab changes native focus. The remote must continue from that control.
+  for(const type of ['keyDown','keyUp']){
+    await wc.debugger.sendCommand('Input.dispatchKeyEvent',{type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+  }
+  await check('connect');
+  await key('ArrowRight'); await check('mode');
+  await key('ArrowUp'); await check('address');
   await enterAddress('file:///not-a-server');
   assert.match(await text('[role=alert]'),/HTTP/);
   await enterAddress(server+'/device.xml');

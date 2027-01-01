@@ -179,6 +179,11 @@ async function browser(bind,assets) {
   const action=e=>e.target.closest?.('[data-action]')?.dataset.action || '';
   screen.addEventListener('pointermove',()=>send('pointermove'));
   screen.addEventListener('input',e=>send('input',e.target.value));
+  screen.addEventListener('focusin',e=>{
+    // Blood marks the target before calling focus(). Only relay native moves.
+    const id=action(e);
+    if (id && !e.target.classList.contains('active')) send('focus',id);
+  });
   screen.addEventListener('error',e=>{ if (e.target.closest?.('.network-art')) e.target.remove(); },true);
   screen.addEventListener('click',e=>{ const id=action(e); if (id) send('click',id); });
   document.addEventListener('keydown',e=>{

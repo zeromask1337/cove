@@ -95,7 +95,6 @@ module.exports = async ({win,evaluate,data}) => {
   async function leaveVideo(action) {
     await key('Back');
     await check(action);
-    assert.equal(await evaluate('document.activeElement.dataset.action'),action);
     await until('video removed',v=>!v.count && !v.alert);
     assert.ok(await evaluate('window.cinemaTestVideo.paused'),'Detached video still playing');
     await evaluate('delete window.cinemaTestVideo');

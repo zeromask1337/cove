@@ -329,6 +329,12 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
     } else if name == "input" {
         a.address = data.clone()
         return false
+    } else if name == "focus" || (name == "click" && data == "address") {
+        if data != a.focus && valid(a,data) {
+            a.focus = data.clone()
+            Browser.focus(data)
+        }
+        return false
     } else if name == "hide" {
         Browser.tools(false)
         return false
@@ -338,10 +344,6 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
     } else if name == "back" { back(mut a) }
     else if name == "click" {
         let key = if data == "" { a.focus.clone() } else { data.clone() }
-        if key == "address" {
-            a.focus = "address"
-            return false
-        }
         activate(mut a,key)
     } else if name == "response" {
         if !a.network || !a.net.pending { return false }
