@@ -2,7 +2,7 @@
 // Optional same-origin catalog helper. Serve the exported player to one peer.
 // Never accept a destination, SOAP action, raw XML or media URL from a client.
 const http = require('node:http');
-const {randomUUID} = require('node:crypto');
+const {createHmac,randomBytes} = require('node:crypto');
 const {discover,privateLAN} = require('./discovery.cjs');
 const {isIPv4} = require('node:net');
 const {readFileSync} = require('node:fs');
@@ -37,16 +37,16 @@ function createTV({host,peer,control,findServers=discover}) {
     throw Error('Use private IPv4 addresses for the TV, Mac and DLNA server.');
   }
   const meta = url ? '<meta name="cove-control" content="'+escape(url)+'">' : '<meta name="cove-discovery">';
-  // One search at a time. Only the Mac sees the control URLs. Reuse an ID
-  // across refreshes only if it still represents the same endpoint.
+  // Keep opaque IDs stable across missed replies for this helper session.
+  // Only the latest successful search authorizes requests.
+  const session=randomBytes(32);
   let pending, servers=new Map();
   async function refresh() {
     const list=await findServers(host);
     const next=new Map();
     const rows=list.map(device=>{
-      const previous=[...servers].find(([,s])=>s.udn===device.udn && s.control===device.control &&
-        s.base===device.base && s.version===device.version);
-      const id=previous?.[0] || randomUUID();
+      const identity=[device.udn,device.control,device.base,device.version];
+      const id=createHmac('sha256',session).update(JSON.stringify(identity)).digest('hex');
       next.set(id,device);
       return '<server id="'+id+'" base="'+escape(device.base)+'" host="'+new URL(device.base).host+'">'+escape(device.name)+'</server>';
     });
@@ -88,7 +88,7 @@ function createTV({host,peer,control,findServers=discover}) {
       } catch { return reply(502); }
     }
     const device=url ? {control:url,version:1} : servers.get(payload.server);
-    if (!device) return reply(404);
+    if (!device) return reply(404,'server-unlisted');
     let options;
     try { options=browse(payload.objectId,payload.start,device.version); }
     catch { return reply(400); }

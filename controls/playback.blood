@@ -181,7 +181,6 @@ fn media_key(key: str, code: i32) -> str {
 
 fn media_command(mut a: App, id: str, held: bool) needs { Browser } {
     let scan = id == "jumpback" || id == "jumpforward"
-    if held && !scan { return }
     if id == "leave" {
         back(mut a)
         return

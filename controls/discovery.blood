@@ -50,10 +50,13 @@ fn discovered(mut a: App, status: i32, text: str) needs { Browser } {
     if a.discovery.servers.len() > 0 && a.focus == "network" { a.focus = "server-0" }
 }
 
-fn server_focus(a: App) -> str {
+fn server_focus(mut a: App) -> str {
     if a.net.server != "" {
         for i in 0..a.discovery.servers.len() {
-            if a.discovery.servers[i].id == a.net.server { return "server-$i" }
+            if a.discovery.servers[i].id == a.net.server {
+                a.discovery.start = i / SERVER_PAGE * SERVER_PAGE
+                return "server-$i"
+            }
         }
     }
     "network"
@@ -66,12 +69,11 @@ fn open_server(mut a: App, key: str) needs { Browser } {
     a.picker = ""
     a.network = true
     Browser.abort()
-    if a.net.server == server.id && a.net.folder.loaded {
-        a.net.pending = false
-    } else {
+    if a.net.server != server.id {
         a.net = Network { server: server.id.clone(), name: server.name.clone(), base: server.base.clone(), mode: "helper" }
-        request_page(mut a.net,0)
     }
+    if a.net.folder.loaded { a.net.pending = false }
+    else { request_page(mut a.net,0) }
     folder_focus(mut a)
 }
 

@@ -17,7 +17,7 @@ test('Chromium 87 • direct DLNA and optional helper, nested navigation, video 
   let searches=0;
   async function findServers(){
     searches++;
-    if (searches===1) return [];
+    if (searches===1 || searches===4) return [];
     if (searches===2) throw Error('Simulated multicast error');
     const device=await describe({url:upstream+'/device.xml',udn:'uuid:fixture'});
     return ['<clip> & '+('Long name '.repeat(11)),'Bedroom','Kitchen'].map((name,i)=>
@@ -33,10 +33,10 @@ test('Chromium 87 • direct DLNA and optional helper, nested navigation, video 
   t.after(()=>{if(child.exitCode===null) child.kill();});
   const [code]=await once(child,'exit');
   assert.equal(code,0);
-  assert.equal(searches,3);
+  assert.equal(searches,5);
   assert.ok(requests.some(r=>r.path==='/ctl/ContentDir' && r.id==='trips'));
   assert.ok(requests.some(r=>r.path==='/upnp/ctl/ContentDir' && r.id==='trips'));
-  assert.deepEqual(requests.filter(r=>r.id===rootFolder && r.path.startsWith('/upnp')).map(r=>r.start),[0,3,6,3]);
+  assert.deepEqual(requests.filter(r=>r.id===rootFolder && r.path.startsWith('/upnp')).map(r=>r.start),[0,0,3,6,3]);
   assert.ok(media.some(m=>m.url==='/media/sunset.webm?id=first&part=1' && m.range));
   assert.ok(media.some(m=>m.url==='/media/sunset.webm?id=second&part=1'));
   assert.ok(media.some(m=>m.url==='/media/lake.webp'));

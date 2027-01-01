@@ -121,7 +121,7 @@ module.exports = async ({evaluate,key,check,click,displayed,wait}) => {
   await jump('ArrowRight',at+20);
   await jump('ArrowRight',at+30);
   await jump('ArrowRight',36);
-  if ((await media()).focus==='next') await click('cancel-next');
+  assert.equal((await media()).focus,'quick');
   await click('fromstart');
   await playing(0);
   await failMedia();

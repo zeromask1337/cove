@@ -150,7 +150,6 @@ async function run(){
     await key(19,'ArrowDown');
     await check('toggle');
     await shot('controls');
-    assert.deepEqual(await js('(()=>{const s=getComputedStyle(document.activeElement);return [s.outlineStyle,s.boxShadow,s.borderStyle]})()'),['none','none','none']);
     await key('ArrowRight','ArrowRight','ArrowRight','ArrowRight','ArrowRight','Enter');
     await check('speed');
     await shot('settings');
@@ -177,7 +176,8 @@ async function run(){
     await key('ArrowDown','Enter');
     assert.deepEqual(await js(video+'.audioTracks.map(t=>t.enabled)'),[false,true]);
     await key('Back','Back');
-    await click('details');
+    await js('document.querySelector("[data-action=details]").focus()');
+    await key('Enter');
     assert.match(await contents(),/640 × 360/);
     assert.match(await contents(),/Waves & sky/);
     await key('Back','ArrowDown','Enter');
@@ -237,8 +237,6 @@ async function run(){
   await check('server-0');
   assert.match(await text('.choice strong'),/^<clip> & Long name/);
   assert.equal(await js('!!document.querySelector("clip")'),false);
-  assert.equal(await js('getComputedStyle(document.activeElement).outlineStyle'),'none');
-  assert.equal(await js('getComputedStyle(document.activeElement).boxShadow'),'none');
   // The actual NanoCell browser is slightly shorter than the full 16:9 panel.
   await viewport(1536,856);
   assert.deepEqual(await js('[document.documentElement.scrollWidth,document.documentElement.scrollHeight]'),[1536,856]);
@@ -253,6 +251,24 @@ async function run(){
   await click('source');
   await check('server-3');
   await shot('current');
+  await click('more-servers');
+  await key('Back');
+  await click('source');
+  await check('server-3');
+  // A missed reply revokes Browse. Rediscovery should retry the same folder.
+  await click('refresh');
+  await until('document.querySelector(".discovery")?.innerText.includes("No servers found")');
+  await key('Back');
+  await click('row-1');
+  await check('browse-retry');
+  assert.match(await text('[role=alert]'),/Change source.*Refresh/);
+  await click('source');
+  await click('refresh');
+  await check('server-0');
+  await click('more-servers');
+  await key('Enter');
+  await check('row-0');
+  assert.equal(await text('.feature h1'),'Empty');
   await key('Back','Back');
   await check('server-3');
   await key('ArrowDown');

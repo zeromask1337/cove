@@ -241,6 +241,9 @@ fn page(mut n: Network, root: i32) -> str needs { Browser } {
     ""
 }
 fn response(mut n: Network, status: i32, text: str) -> str needs { Browser } {
+    if status == 404 && n.server != "" && text == "server-unlisted" {
+        return "Server no longer listed. Choose Change source, then Refresh to find it again."
+    }
     if status == -1 { return "The media server took too long to respond." }
     if status == -2 { return "The server returned too much data for one page." }
     if status == 0 {

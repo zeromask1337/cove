@@ -38,7 +38,7 @@ fn back(mut a: App) needs { Browser } {
             if a.net.trail.len() == 0 {
                 a.network = false
                 a.picker = "choose"
-                a.focus = server_focus(a)
+                a.focus = server_focus(mut a)
                 return
             }
             a.net.folder = a.net.trail.pop() ?? Folder {}
@@ -195,7 +195,7 @@ fn activate(mut a: App, id: str) needs { Browser } {
         if a.viewer.quick { a.focus = "quick" }
     } else if id == "source" {
         a.picker = "choose"
-        a.focus = server_focus(a)
+        a.focus = server_focus(mut a)
     } else { folder_action(mut a,id) }
 }
 
@@ -419,12 +419,14 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
     if viewing(a) && video(a.viewer) && a.viewer.error == "" && !is_back && key != "Backspace" {
         let id = media_key(key,code)
         if dir == "" && id == "" && !enter_key { return false }
+        let scan = id == "jumpback" || id == "jumpforward"
+        if repeated && dir == "" && !scan { return true }
         a.viewer.tv.hidden = false
-        if id != "" { media_command(mut a,id,repeated) }
-        else if dir != "" {
+        if dir != "" || scan {
             let preview = a.viewer.tv.preview >= 0
             let panel = a.viewer.tv.panel.clone()
-            video_move(mut a,dir,repeated)
+            if scan { media_command(mut a,id,repeated) }
+            else { video_move(mut a,dir,repeated) }
             if panel == a.viewer.tv.panel && preview == (a.viewer.tv.preview >= 0) {
                 Browser.tools(true)
                 Browser.focus(a.focus)
@@ -433,7 +435,8 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
                 return true
             }
         }
-        else if !repeated {
+        else if id != "" { media_command(mut a,id,false) }
+        else {
             let focused = a.focus.clone()
             activate(mut a,focused)
         }
