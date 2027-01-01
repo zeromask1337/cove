@@ -140,7 +140,10 @@ fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer) -> str needs { Browser } {
         else if movie { "${icon("play")}Play" } else { "${icon("play")}Slideshow" }
     let tools = button("leave",icon("back"),"round","Back to library")
     if v.quick {
-        rows.push(row(["quick"]))
+        // Keep the remote default first and accept Tab focus on the other buttons.
+        if video(v) { rows.push(row(["quick","leave","jumpback","jumpforward"])) }
+        else if seq { rows.push(row(["quick","leave","prev","next"])) }
+        else { rows.push(row(["quick","leave"])) }
         rows.push(row(["more"]))
         if movie { tools.push(btn("jumpback","${icon("left")}10 s","ghost")) }
         else if seq { tools.push(btn("prev","${icon("left")}Previous","ghost")) }

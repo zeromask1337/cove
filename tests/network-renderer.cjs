@@ -199,6 +199,8 @@ async function run(){
   await check('row-0');
   assert.equal(await text('.feature h1'),'Twin <clip> & "waves"');
   await shot('trips');
+  await js('document.querySelector("[data-action=row-5]").focus()');
+  await key('ArrowDown'); await check('row-5');
   await key('ArrowLeft'); await check('open');
   assert.equal(await js('document.querySelector(".entry.selected").dataset.action'),'row-0');
   await key('ArrowRight','ArrowRight'); await check('row-0');

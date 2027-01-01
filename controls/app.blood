@@ -242,8 +242,9 @@ fn destination(a: App, dir: str) -> str {
                     if key.starts_with("row-") {
                         if dir == "left" { return "open" }
                         if right && f.next >= 0 { return "nextpage" }
-                        if right || (down && a.index+1 == a.list.len()) {
-                            return if first == "" { picked } else { first }
+                        // Tab can focus a different row without changing the featured item.
+                        if right || (down && key == "row-${a.list.len()-1}") {
+                            return if first == "" { key.clone() } else { first }
                         }
                     } else if keys.contains("open") {
                         if up { return "up" }
@@ -267,7 +268,9 @@ fn navigate(mut a: App, dir: str) -> bool needs { Browser } {
         if dir == "down" {
             a.viewer.quick = false
             a.focus = "toggle"
-        } else if dir != "up" {
+        } else if dir == "up" {
+            a.focus = "quick"
+        } else {
             let delta: i32 = if dir == "left" { -1 } else { 1 }
             if video(a.viewer) { jump(mut a.viewer,delta) } else { adjacent(mut a,delta) }
         }
@@ -329,16 +332,14 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
     } else if name == "input" {
         a.address = data.clone()
         return false
-    } else if name == "focus" || (name == "click" && data == "address") {
-        if data != a.focus && valid(a,data) {
-            a.focus = data.clone()
-            Browser.focus(data)
-        }
-        return false
     } else if name == "hide" {
         Browser.tools(false)
         return false
-    } else if name == "pointermove" {
+    } else if name == "pointermove" || name == "focus" || (name == "click" && data == "address") {
+        if data != "" && data != a.focus && valid(a,data) {
+            a.focus = data.clone()
+            Browser.focus(data)
+        }
         reveal(a)
         return false
     } else if name == "back" { back(mut a) }
