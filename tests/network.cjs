@@ -4,6 +4,7 @@
 const {spawn} = require('node:child_process');
 const {once} = require('node:events');
 const {join} = require('node:path');
+const {realpathSync} = require('node:fs');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {createTV} = require('../scripts/tv.cjs');
@@ -14,7 +15,7 @@ test('Chromium 87 • direct DLNA and optional helper, nested navigation, video 
   const upstream=await listen(t,server);
   const app=await listen(t,createTV({host:'127.0.0.1',peer:'127.0.0.1',control:null}));
   const helper=await listen(t,createTV({host:'127.0.0.1',peer:'127.0.0.1',control:upstream+'/ctl/ContentDir'}));
-  const runtime=join(__dirname,'../.tools/desktop/Electron.app/Contents/MacOS/Electron');
+  const runtime=realpathSync(join(__dirname,'../.tools/desktop/Electron.app/Contents/MacOS/Electron'));
   const env={...process.env};
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.NODE_OPTIONS;

@@ -82,7 +82,7 @@ async function start() {
   const server = createTV({host,peer,control});
   server.on('error',error=>{console.error(error.message);process.exitCode=1;});
   server.listen(8788,host,()=>{
-    console.log('Open http://'+host+':8788/ on '+peer+'. Select the source, then Toshiba via Keenetic. Ctrl+C stops Cove.');
+    console.log('Open http://'+host+':8788/ on '+peer+'. Choose '+(control?'Connect via Cove helper':'Connect manually')+'. Ctrl+C stops Cove.');
   });
 }
 if (require.main===module) start().catch(error=>{console.error(error.message);process.exitCode=1;});

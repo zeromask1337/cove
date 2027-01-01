@@ -7,7 +7,6 @@ fn symbol(key: str) -> str {
         "folder" => r#"<path d="M2 7V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1zM2 9h20"/>"#,
         "video" => r#"<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>"#,
         "network" => r#"<rect x="7" y="2" width="10" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/><rect x="1" y="16" width="8" height="6" rx="1"/><rect x="15" y="16" width="8" height="6" rx="1"/>"#,
-        "drive" => r#"<path d="M5 4h14l3 11v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-4zM2 14h20M6 17h1m3 0h1"/>"#,
         "heart" => r#"<path d="M12 21 3.2 12.1C-2 6.1 6.5-1.6 12 5.7 17.5-1.6 26 6.1 20.8 12.1Z"/>"#,
         "play" => r#"<path fill="currentColor" stroke="none" d="M5 3.4a1.1 1.1 0 0 1 1.7-.9l14 8.6a1.1 1.1 0 0 1 0 1.8l-14 8.6a1.1 1.1 0 0 1-1.7-.9Z"/>"#,
         "pause" => r#"<path stroke-width="4.4" d="M7.5 5v14m9-14v14"/>"#,
@@ -23,4 +22,33 @@ fn symbol(key: str) -> str {
         "zoom" => r#"<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>"#,
         _ => ""
     }
+}
+
+// Decorative backdrop for the source chooser. No library artwork is needed.
+fn coast() -> str {
+    r##"<svg class="coast" aria-hidden="true" viewBox="0 0 1600 900">
+      <defs>
+        <radialGradient id="sky" cx="76%" cy="59%" r="66%">
+          <stop stop-color="#ffb57d"/><stop offset=".22" stop-color="#b35c51"/>
+          <stop offset=".55" stop-color="#3b3040"/><stop offset="1" stop-color="#11121b"/>
+        </radialGradient>
+        <linearGradient id="water" x2="0" y2="1">
+          <stop stop-color="#cb7866"/><stop offset=".3" stop-color="#6e4653"/><stop offset="1" stop-color="#171825"/>
+        </linearGradient>
+        <linearGradient id="shade">
+          <stop stop-color="#0d0e13"/><stop offset=".35" stop-color="#0d0e13" stop-opacity=".96"/>
+          <stop offset=".72" stop-color="#0d0e13" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#sky)" d="M0 0h1600v900H0z"/>
+      <circle cx="1216" cy="405" r="85" fill="#ffdbad"/>
+      <path fill="#985459" d="M740 530V367l90-30 139 52 24-4 64 38 41 6 79 46 37 7 28 20 57-10 85-55 94-13 122-61v167z"/>
+      <path fill="#573b4c" d="M620 531V260l139 62 47-5 70 40 77 19 96 74 61 24 48 36 52 21zm651 0 63-17 68-47 56-23 142-123v210z"/>
+      <path fill="url(#water)" d="M0 530h1600v370H0z"/>
+      <path stroke="#ffcca0" stroke-width="3" stroke-linecap="round" opacity=".8" d="M1194 538h55m-95 8h74m-39 13h78m-111 13h48m14 0h22m-66 16h92m-124 18h81m-41 19h36m-9 24h52m-119 23h56m-6 34h35"/>
+      <path fill="#332a3c" d="M1600 344l-77 63-68 31-31 50-37 14-21 25-64 25-28 4 326 3zM562 545V220l129 67 34 49 48 11 110 75 29 32 71 8 82 48 35 6 47 25z"/>
+      <path fill="#1b1b2a" d="M1600 421l-63 56-39 13-38 53-86 29-19 20-58 17 303 5zM456 280l277 78 39 61 83 23 43 57 53 24 32 44 72 16 32 17 70 8-701 28z"/>
+      <path fill="#10111a" d="M1600 530l-41 42-49 14-64 60-47 14-42 34-82 24-19 23-58 25-82 12-51 26-75 7-86 89h696z"/>
+      <path fill="url(#shade)" d="M0 0h1600v900H0z"/>
+    </svg>"##
 }

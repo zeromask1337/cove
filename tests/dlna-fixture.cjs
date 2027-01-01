@@ -5,7 +5,7 @@ const http = require('node:http');
 const {once} = require('node:events');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
-const asset = name=>readFileSync(join(__dirname,'../app/media',name));
+const asset = name=>readFileSync(join(__dirname,'media',name));
 const files = {'/media/sunset.webm':asset('sunset.webm'),'/media/lake.webp':asset('cliff.webp'),
   '/media/trees.webp':asset('car.webp')};
 const xml = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');

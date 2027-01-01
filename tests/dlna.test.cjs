@@ -6,6 +6,17 @@ const {createTV,browse} = require('../scripts/tv.cjs');
 const {fixture,listen,rootFolder} = require('./dlna-fixture.cjs');
 const host='127.0.0.1';
 
+test('the loopback video fixture returns the requested byte range',async t=>{
+  const base=await listen(t,fixture().server);
+  const url=base+'/media/sunset.webm';
+  const file=Buffer.from(await (await fetch(url)).arrayBuffer());
+  const part=await fetch(url,{headers:{Range:'bytes=1024-2047'}});
+  assert.equal(part.status,206);
+  assert.equal(part.headers.get('content-range'),'bytes 1024-2047/'+file.length);
+  assert.equal(part.headers.get('content-type'),'video/webm');
+  assert.deepEqual(Buffer.from(await part.arrayBuffer()),file.subarray(1024,2048));
+});
+
 test('only bounded BrowseDirectChildren requests can be constructed',async()=>{
   for (const bad of ['','/path','ftp://example.invalid','file:///path','http://name:pass@localhost']) {
     assert.throws(()=>address(bad));

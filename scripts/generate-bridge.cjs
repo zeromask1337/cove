@@ -76,7 +76,7 @@ ${bindings.join(',\n')}
 }
 if (typeof module!=='undefined' && module.exports) { wasm=new WebAssembly.Module(binary); module.exports=bind; return; }
 ${Object.values(host).map(fn=>fn.toString()).join('\n')}
-browser(bind,window.coveMedia||{}).catch(error=>{
+browser(bind).catch(error=>{
   document.getElementById('ui').textContent='Unable to start Cove.';
   console.error(error);
 });

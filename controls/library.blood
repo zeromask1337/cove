@@ -9,33 +9,10 @@ struct Item {
     quality: str = ""
     description: str = ""
     filename: str = ""
-    date: str = ""
     count: i64 = -1
     at: i32 = 0
     duration: i32 = 0
     liked: bool = false
-}
-
-fn catalog() -> Vec<Item> {
-    let files = Vec.new<Item>()
-    let movies: [(str,str,str,i32); 6] = [
-        ("bay","After Hours","2025",8000), ("summit","Above the Clouds","2026",0),
-        ("dune","Desert Roads","2024",0), ("surf","Pacific Break","2026",12000),
-        ("green","The Highlands","2025",0), ("night","Tokyo Lights","2025",0)
-    ]
-    for (id,title,year,at) in movies {
-        files.push(Item { id: id.clone(), title: title.clone(), date: year.clone(), at,
-            kind: "video", duration: 36000, quality: "360p", description: "Silent sample",
-            filename: "sunset.webm", src: "media/sunset.webm", poster: "media/$id.webp", liked: id == "green" })
-    }
-    for (id,title) in [("cliff","Across the lake"),("car","Pine forest"),("hike","Along the ridge"),
-                       ("ice","The jetty"),("camper","Base camp"),("river","Last light")] {
-        let n = files.len()
-        files.push(Item { id: id.clone(), title: title.clone(), kind: "photo", date: "${n+2} Aug 2026",
-            quality: "4032 × 3024", src: "media/$id.webp", poster: "media/$id.webp",
-            filename: "DSC_0${455+n}.jpg", liked: id == "cliff" || id == "river" })
-    }
-    files
 }
 
 struct Folder {
@@ -59,7 +36,7 @@ struct Network {
     base: str = ""
     control: str = ""
     service: str = "urn:schemas-upnp-org:service:ContentDirectory:1"
-    name: str = "Keenetic"
+    name: str = "Media server"
     folder: Folder = Folder {}
     trail: Vec<Folder> = Vec.new<Folder>()
     favorites: Vec<Item> = Vec.new<Item>()
@@ -70,19 +47,14 @@ struct Network {
 }
 
 struct App {
-    demo: Vec<Item> = catalog()
-    group: str = "videos"
-    picked: str = "bay"
-    old_group: str = "videos"
-    old_picked: str = "bay"
     network: bool = false
     net: Network = Network {}
-    picker: str = ""
+    picker: str = "choose"
     address: str = ""
     mode: str = "description"
     helper: str = ""
     invalid: bool = false
-    focus: str = "open"
+    focus: str = "network"
     rows: Vec<Vec<str>> = Vec.new<Vec<str>>()
     list: Vec<Item> = Vec.new<Item>()
     index: u64 = 0
@@ -99,30 +71,20 @@ fn find_id(items: Vec<Item>, id: str) -> i32 {
 fn select(mut a: App, index: u64) {
     a.index = index
     let id = if index < a.list.len() { a.list[index].id.clone() } else { "" }
-    if a.network {
-        a.net.folder.index = index
-        a.net.folder.picked = move id
-    } else { a.picked = move id }
+    a.net.folder.index = index
+    a.net.folder.picked = move id
 }
 
 fn refresh_list(mut a: App) {
     a.list.clear()
-    if a.network {
-        let f = a.net.folder
-        for t in f.entries {
-            if f.group == "folders" || f.group == "stars" || t.kind == "folder" || "${t.kind}s" == f.group {
-                a.list.push(t.clone())
-            }
+    let f = a.net.folder
+    for t in f.entries {
+        if f.group == "folders" || f.group == "stars" || t.kind == "folder" || "${t.kind}s" == f.group {
+            a.list.push(t.clone())
         }
-        let idx = restore_index(find_id(a.list,f.picked), f.index.to_i32(), a.list.len().to_i32())
-        select(mut a, if idx < 0 { 0 } else { idx.to_u64() })
-    } else {
-        for t in a.demo {
-            if "${t.kind}s" == a.group || (a.group == "stars" && t.liked) { a.list.push(t.clone()) }
-        }
-        let i = find_id(a.list,a.picked)
-        select(mut a, if i < 0 { 0 } else { i.to_u64() })
     }
+    let idx = restore_index(find_id(a.list,f.picked), f.index.to_i32(), a.list.len().to_i32())
+    select(mut a, if idx < 0 { 0 } else { idx.to_u64() })
 }
 
 fn favorite_page(mut n: Network, start: i64) {
@@ -142,11 +104,6 @@ fn favorite_page(mut n: Network, start: i64) {
 }
 
 fn save_item(mut a: App, t: Item) {
-    if !a.network {
-        let i = find_id(a.demo,t.id)
-        if i >= 0 { a.demo[i.to_u64()] = t.clone() }
-        return
-    }
     if t.kind == "video" { a.net.watched.insert(t.id.clone(),t.clone()) }
     let i = find_id(a.net.favorites,t.id)
     if i >= 0 {
@@ -163,21 +120,11 @@ fn save_item(mut a: App, t: Item) {
     }
 }
 
-test "demo order, independent clocks and favorites" {
+test "the source chooser starts without a library or a pending connection" {
     let a = App {}
-    refresh_list(mut a)
-    assert a.list.len() == 6 && a.list[0].at == 8000 && a.list[3].at == 12000
-    let t = a.list[0].clone()
-    t.at = 20000
-    save_item(mut a,t)
-    refresh_list(mut a)
-    assert a.list[0].at == 20000 && a.list[3].at == 12000
-    a.group = "photos"
-    refresh_list(mut a)
-    assert a.list.len() == 6 && a.list[0].title == "Across the lake"
-    a.group = "stars"
-    refresh_list(mut a)
-    assert a.list.len() == 3 && a.list[0].id == "green" && a.list[2].id == "river"
+    assert a.picker == "choose" && a.focus == "network"
+    assert !a.network && !a.net.pending && a.list.len() == 0
+    assert a.net.favorites.len() == 0 && a.address == ""
 }
 
 test "favorite pages restore the nearest surviving row without a server fetch" {

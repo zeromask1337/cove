@@ -4,24 +4,24 @@
 
 Cove is a media player for LG webOS built around the **Cinema** design. The target is a 43-inch NanoCell running webOS 22 with a Toshiba USB drive attached to a Keenetic router.
 
-Cinema opens in **Toshiba via Keenetic · Demo**. The [sample library](app/SOURCES.md) has six video covers sharing one [36-second silent sailboat clip](app/media/sunset.webm), six photos, a slideshow and favorites. The source button at the top right also opens a **read-only DLNA browser**. No network request is made on behalf of the library until you select a network source and connect. Resume positions and favorites last for the session.
+Cove opens on **Choose a source**. Select **Connect manually** to browse a read-only DLNA library. The app and standalone export include no videos or photos. Cove requests a library only when you connect. Favorites and resume positions stay in memory until you change servers or reload the page.
 
 ## Run on this Mac
 
-Use **Run Cinema** in T3 Code, double-click **Open Cove.command**, or run `npm start` for the offline lab. For direct network access, open [app/index.html](app/index.html) or the standalone export in an ordinary browser. There are no npm dependencies.
+Open [app/index.html](app/index.html) or the standalone export in an ordinary browser for direct network access. **Run Cinema** in T3 Code, **Open Cove.command** and `npm start` launch the offline TV lab, where you can test the chooser and address form. The lab blocks network requests. There are no npm dependencies.
 
-Use the arrows and Return to select an item, or click it. Escape acts as Back. **After Hours** starts with a sample resume point at 0:08. Choose **Resume** or **Start over**. In the viewer, OK toggles playback or the slideshow. Left and Right change the photo or jump ten seconds, even while paused. Down opens the other controls, and Up returns to the quick controls. The heart adds or removes a favorite. Back releases the video and restores focus to the originating tile.
+Use the arrows and Return to select an item, or click it. Escape acts as Back. For a partially watched video, choose **Resume** or **Start over**. In the viewer, OK toggles playback or the slideshow. Left and Right change the photo or jump ten seconds, even while paused. Down opens the other controls, and Up returns to the quick controls. The heart adds or removes a favorite. Back releases the video and restores focus to the library.
 
 ## Try the Toshiba on the TV
 
 The LG player already sees the disk. Cove needs the media server’s **UPnP device description URL** or its **ContentDirectory control URL**. Get the advertised location from a UPnP client’s device details. In the device XML, look for the service type ending in `ContentDirectory:1` and its `controlURL`. Resolve a relative path against `URLBase` or the description URL. Use the server’s actual LAN IP, port and path. Cove does no discovery, accepts no router password and does not browse SMB shares.
 
 1. On the Mac, use Node 20+ in this project. Replace `TV_IP` with the TV’s private IPv4 address. Run `npm run tv -- --direct TV_IP` to serve just Cove to the TV.
-2. Open the printed address in the LG web browser. From the featured action, press **Up**, **Right** three times, then **OK**. Choose **Toshiba via Keenetic**. Enter the description URL, or choose **Use control URL** for a version 1 endpoint. Select **Connect**.
-3. If the browser blocks catalog requests, stop the command with **Ctrl+C**. Start the optional catalog helper with `npm run tv -- 'CONTROL_URL' TV_IP`, replacing `CONTROL_URL` with the complete version 1 control URL, including `http://` or `https://`. Reload the printed address and choose **Toshiba via Keenetic** again. The helper supplies the address.
-4. Open **Browse Folders** or the equivalent folder in the server’s language. **Up/Down** select a row. **OK** opens it. **Left** goes to the featured actions and **Right** from the list reaches paging when available. **Back** leaves the viewer or returns to the parent at the same page and row. The Cove logo reloads the server root. Use the source button to return to the demo.
+2. Open the printed address in the LG web browser. Choose **Connect manually**. Enter the description URL, or choose **Use control URL** for a version 1 endpoint. Select **Connect**.
+3. If the browser blocks catalog requests, stop the command with **Ctrl+C**. Start the optional catalog helper with `npm run tv -- 'CONTROL_URL' TV_IP`, replacing `CONTROL_URL` with the complete version 1 control URL, including `http://` or `https://`. Reload the printed address and choose **Connect via Cove helper**. The helper supplies the address.
+4. Open **Browse Folders** or the equivalent folder in the server’s language. **Up/Down** select a row. **OK** opens it. **Left** goes to the featured actions and **Right** from the list reaches paging when available. **Back** leaves the viewer or returns to the parent at the same page and row. The Cove logo reloads the server root. The source button at the top right reopens the chooser. Back from the server root also returns to the chooser.
 
-**Folders** mixes files and folders. **Videos** and **Photos** filter the current server page while keeping folders available. The range counts all server entries, including unsupported ones. Previous, next and slideshow use the visible page’s files of the same kind. Network favorites are separate from demo favorites.
+**Folders** mixes files and folders. **Videos** and **Photos** filter the current server page while keeping folders available. The range counts all server entries, including unsupported ones. Previous, next and slideshow use the visible page’s files of the same kind.
 
 Both TV commands serve a temporary HTTP page on port 8788 for the specified peer. Use a trusted home network. Omitting `TV_IP` limits the page to this Mac. The optional helper runs on the Mac and sends only bounded Browse requests to the configured endpoint. Photos, artwork and video still load directly from the media server. Keep the command running for the session and press **Ctrl+C** to stop. No TV installation is involved.
 
@@ -34,8 +34,8 @@ The network path has been tested with a loopback fixture in Chromium 87. The act
 | `npm run setup` | Install the pinned Blood and desktop tools locally on Apple Silicon macOS with Rosetta and Node 20+. |
 | `npm run build` | Check and test the Blood app, compile it to WebAssembly, generate the browser bridge and export `dist/Cove.html`. |
 | `npm run export` | Rebuild just the standalone HTML using the checked-in bridge and embedded WebAssembly. |
-| `npm test` | Run unit checks, offline Cinema playback and the isolated network suite in Chromium 87. |
-| `npm run test:network` | Exercise both TV launch modes with a loopback DLNA fixture and the pinned desktop runtime. |
+| `npm test` | Run unit checks, the offline chooser and the isolated DLNA playback suite in Chromium 87. |
+| `npm run test:network` | Exercise both TV launch modes with a loopback DLNA fixture, [test-only media](tests/media/) and the pinned desktop runtime. |
 | `npm run lab` | Open the separate benchmark and calibration dashboard. |
 | `npm run lab:build` | Rebuild the benchmark module. |
 | `npm run lab:test` | Check both TV profiles and the benchmark interface. |

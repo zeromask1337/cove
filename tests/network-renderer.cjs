@@ -3,8 +3,8 @@ const {app,BrowserWindow} = require('electron');
 const {strict:assert} = require('assert');
 const fs = require('fs');
 const path = require('path');
-const [demo,helper,server]=process.argv.slice(2);
-const origins=[demo,helper,server];
+const [direct,helper,server]=process.argv.slice(2);
+const origins=[direct,helper,server];
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const dir=path.join(__dirname,'../.local');
 fs.mkdirSync(dir,{recursive:true});
@@ -71,13 +71,6 @@ async function run(){
     await js('document.querySelector("input").value='+JSON.stringify(url)+'; document.querySelector("input").dispatchEvent(new Event("input",{bubbles:true}))');
     await key('Enter');
   };
-  async function sources(){
-    await check('open');
-    await key(38,39,39,39);
-    await check('source');
-    await key(13);
-    await check('network');
-  }
   async function root(){
     await check('row-1');
     assert.equal(await text('.feature h1'),'Browse Folders');
@@ -115,10 +108,10 @@ async function run(){
     assert.ok(!await js('document.querySelector("video")'));
   }
 
-  await win.loadURL(demo);
+  await win.loadURL(direct);
   assert.ok(await js('navigator.userAgent.includes("Chrome/87.") && typeof require==="undefined"'));
   assert.deepEqual(await js('[innerWidth,innerHeight]'),[1920,1080]);
-  await sources();
+  await check('network');
   await shot('sources');
   await key('Enter');
   await check('address');
@@ -227,21 +220,25 @@ async function run(){
   assert.match(await text('.directory-path span'),/4–6 of 9/);
   await key('Back');
   await check('row-1');
-  await key('Back','ArrowDown','Enter');
-  await check('open');
-  assert.equal(await text('.hero h1'),'After Hours');
+  await click('source');
+  await check('network');
+  await key('Back');
+  await check('source');
+  await key('Back');
+  await check('network');
+  assert.equal(await text('h1'),'Choose a source');
   console.log('Direct SOAP, nested folders, Back, paging, photo retry, duplicate titles and HTTP video passed.');
 
   // Check parsing through the real source picker and Blood's rendered state.
   for (const [path,message] of [['/upnp/invalid',/invalid XML/],['/upnp/other',/No ContentDirectory/]]) {
-    await sources();
+    await check('network');
     await key('Enter');
     await enterAddress(server+path);
     await check('browse-retry');
     assert.match(await text('[role=alert]'),message);
-    await key('Back','ArrowDown','Enter');
+    await key('Back');
   }
-  await sources();
+  await check('network');
   await key('Enter');
   await enterAddress(server+'/device.xml');
   await check('row-1');
@@ -249,25 +246,39 @@ async function run(){
   await check('row-0');
   assert.equal(await text('.directory-path span'),'1–1');
   assert.ok(await js('!!document.querySelector("[data-action=nextpage]")'));
-  await key('Back','Back','ArrowDown','Enter');
-  await sources();
+  await key('Back','Back');
+  await check('network');
   await key('Enter');
   await click('mode');
   await enterAddress(server+'/ctl/ContentDir');
   await check('browse-retry');
   assert.match(await text('[role=alert]'),/helper/);
   await win.loadURL(helper);
-  await sources();
+  await check('network');
+  await shot('helper');
+  await key('ArrowDown','Enter');
+  await check('address');
+  await key('Back');
+  await check('manual');
+  await key('ArrowUp');
+  await check('network');
   await key('Enter');
   await root();
   await trips();
-  await play('first');
+  await require('./network-playback.cjs')({evaluate:js,key,check,click,displayed:text,wait});
   await check('row-0');
   await key('ArrowDown','Enter');
   await until('document.querySelector(".viewpicture img")?.naturalWidth>0');
   await key('Enter');
   await until('document.querySelector(".viewpicture img")?.src.endsWith("/trees.webp")');
-  await key('Enter');
+  await key('Enter','ArrowDown','ArrowRight','ArrowRight','Enter');
+  await check('rotate');
+  assert.equal(await js('document.querySelector(".viewpicture").style.getPropertyValue("--angle")'),'90deg');
+  await click('fav');
+  await key('Back');
+  await check('row-2');
+  await click('nav-stars');
+  assert.equal(await js('document.querySelectorAll(".entry").length'),2);
   await key('Back','Back');
   await check('row-1');
   assert.deepEqual(outside,[]);

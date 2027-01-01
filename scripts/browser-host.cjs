@@ -31,8 +31,7 @@ function options(body,mime,header,value) {
   return {method:'POST',headers,body};
 }
 
-function primitives(screen,ui,assets,send) {
-  const mediaURL=src=>src.startsWith('media/') && assets[src.slice(6)] || src;
+function primitives(screen,ui,send) {
   let media, request, playId=0;
   const timers=new Map();
   const nodes=[null];
@@ -64,7 +63,7 @@ function primitives(screen,ui,assets,send) {
     focus,
     render(css,html,key,back) {
       screen.className=css;
-      ui.innerHTML=html.replace(/src='(media\/[\w.-]+)'/g,(_,src)=>"src='"+mediaURL(src)+"'");
+      ui.innerHTML=html;
       fit(ui.querySelector('.feature h1,.viewerinfo h1'));
       if (media instanceof HTMLImageElement) ui.querySelector('.viewpicture')?.append(media);
       focus(key);
@@ -92,14 +91,14 @@ function primitives(screen,ui,assets,send) {
       if (video) {
         el.playsInline=true;
         el.preload='auto';
-        if (poster) el.poster=mediaURL(poster);
+        if (poster) el.poster=poster;
         el.setAttribute('aria-label',title);
         screen.prepend(el);
       } else {
         el.draggable=false;
         el.alt=title;
       }
-      el.src=mediaURL(src);
+      el.src=src;
     },
     release() {
       const el=media;
@@ -172,9 +171,9 @@ function primitives(screen,ui,assets,send) {
   };
 }
 
-async function browser(bind,assets) {
+async function browser(bind) {
   const screen=document.getElementById('tv'), ui=document.getElementById('ui');
-  const api=await bind(primitives(screen,ui,assets,(...args)=>api.dispatch(...args)));
+  const api=await bind(primitives(screen,ui,(...args)=>api.dispatch(...args)));
   const send=api.dispatch;
   const action=e=>e.target.closest?.('[data-action]')?.dataset.action || '';
   screen.addEventListener('pointermove',()=>send('pointermove'));
