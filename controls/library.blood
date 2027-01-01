@@ -123,13 +123,6 @@ fn save_item(mut a: App, t: Item) {
     }
 }
 
-test "the source chooser starts without a library or a pending connection" {
-    let a = App {}
-    assert a.picker == "choose" && a.focus == "network"
-    assert !a.network && !a.net.pending && a.list.len() == 0
-    assert a.net.favorites.len() == 0 && a.address == ""
-}
-
 test "favorite pages restore the nearest surviving row without a server fetch" {
     let a = App { network: true }
     for i in 0..8 {

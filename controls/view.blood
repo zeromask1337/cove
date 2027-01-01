@@ -166,7 +166,7 @@ fn picker_ui(mut a: App) -> str {
     }
     if a.network && a.picker == "choose" {
         a.rows.push(row(["cancel"]))
-        let label = if a.net.folder.loaded { "Back to library" } else { "Back" }
+        let label = if a.net.folder.loaded && !a.net.pending { "Back to library" } else { "Back" }
         out.push("<div class='actions'>${btn("cancel","${icon("back")}$label","ghost")}</div>")
     }
     "$out</section>"
@@ -212,7 +212,7 @@ fn directory(mut a: App) -> str {
     }
     out.push("<div class='directory-path'>$up<strong dir='auto'>$crumb</strong><span>$range</span></div>")
     if a.list.len() == 0 {
-        let message = if stars { "No network favorites yet" }
+        let message = if stars { "No favorites yet" }
             else if f.returned == 0 && f.start > 0 { "End of this folder" }
             else if f.returned == 0 { "This folder is empty" }
             else if filtered { "No ${f.group} on this page" } else { "No videos, photos or folders on this page" }
