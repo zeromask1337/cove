@@ -38,7 +38,7 @@ class DOMParser {
   }
 }
 async function create() {
-  const ui={innerHTML:'',querySelectorAll:()=>[],querySelector:s=>s.startsWith('.active')||s.startsWith('.feature')?null:{style:{}}};
+  const ui={innerHTML:'',querySelectorAll:()=>[],querySelector:s=>s.startsWith('.active')||s.startsWith('.feature')?null:{style:{setProperty(){}}}};
   const screen=Object.assign(new EventTarget(),{classList:{toggle(){}},prepend(){}});
   const window=new EventTarget();
   const seed=new Media(), video=new Media(), restarted=new Media(), players=[seed,video,restarted];
@@ -75,19 +75,23 @@ async function create() {
   seed.currentTime=8;
   click('leave');
   assert.match(ui.innerHTML,/Resume 0:08/);
-  return {ui,video,restarted,click};
+  function stepForward() {
+    for (const key of ['ArrowRight','Enter']) {
+      document.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{key,keyCode:0}));
+    }
+  }
+  return {ui,video,restarted,click,stepForward};
 }
 
 test('resume waits for seek ranges and respects a pause during loading',async()=>{
-  const {video,ui,click}=await create();
+  const {video,ui,click,stepForward}=await create();
   click('open');
   video.readyState=1;
   video.send('loadedmetadata');
   video.send('timeupdate');
   assert.ok(video.paused);
   click('quick');
-  click('jumpforward');
-  click('confirm-seek');
+  stepForward();
   video.seekable={length:1,start:()=>0,end:()=>video.duration};
   video.readyState=3;
   video.send('canplay');
@@ -100,10 +104,10 @@ test('resume waits for seek ranges and respects a pause during loading',async()=
 
 test('a seek during loading resumes only if the decoded video continues past the target',async()=>{
   for (const duration of [35.5,36,36.5]) {
-    const {video,click}=await create();
+    const {video,click,stepForward}=await create();
     click('open');
     // From 8s, three steps reach the advertised end of 36s.
-    for (let i=0;i<3;i++) { click('jumpforward'); click('confirm-seek'); }
+    for (let i=0;i<3;i++) stepForward();
     video.duration=duration;
     video.seekable={length:1,start:()=>0,end:()=>duration};
     video.readyState=3;

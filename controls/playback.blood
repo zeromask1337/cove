@@ -16,8 +16,9 @@ struct Playback {
 
 fn has_next(v: Viewer) -> bool { v.index+1 < v.sequence.len() }
 
-fn video_timer(v: Viewer) needs { Browser } {
-    let hide = !v.tv.hidden && v.tv.preview < 0 && v.tv.panel == "" && v.notice == "" && playing(v)
+fn video_timer(a: App) needs { Browser } {
+    let v = a.viewer
+    let hide = a.focus != "description" && !v.tv.hidden && v.tv.preview < 0 && v.tv.panel == "" && v.notice == "" && playing(v)
     Browser.timer("hide",if hide { 4000 } else { 0 })
 }
 
@@ -67,7 +68,7 @@ fn end_video(mut a: App) needs { Browser } {
         transport(mut a.viewer,"fromstart")
         return
     }
-    if a.viewer.tv.panel != "" { return }
+    if a.viewer.tv.panel != "" || a.focus == "description" { return }
     a.viewer.tv.hidden = false
     a.focus = "quick"
     if a.autoplay && has_next(a.viewer) && Browser.media("hidden") == 0 {
@@ -96,6 +97,7 @@ fn video_back(mut a: App) -> bool needs { Browser } {
         a.focus = "quick"
     } else if a.viewer.tv.panel != "" { close_panel(mut a) }
     else if a.viewer.tv.preview >= 0 { finish_seek(mut a,false) }
+    else if a.focus == "description" { a.focus = "toggle" }
     else {
         a.viewer.tv.hidden = true
         a.focus = "quick"
@@ -112,11 +114,11 @@ fn video_action(mut a: App, id: str) needs { Browser } {
         }
     }
     if a.viewer.tv.preview >= 0 {
-        finish_seek(mut a,id != "cancel-seek")
+        finish_seek(mut a,true)
         return
     }
     if id == "panel-back" { close_panel(mut a) }
-    else if id == "settings" || id == "details" || id == "queue" || id == "speed" || id == "audio" || id == "captions" {
+    else if id == "settings" || id == "queue" || id == "speed" || id == "audio" || id == "captions" {
         if a.viewer.tv.panel == "" { a.viewer.tv.opener = id.clone() }
         a.viewer.tv.panel = id.clone()
         a.viewer.tv.warning = ""
@@ -141,8 +143,6 @@ fn video_action(mut a: App, id: str) needs { Browser } {
             else { ((id.strip_prefix("watch-") ?? "").parse_u64() ?? a.viewer.index).to_i32()-index }
         if index+delta >= 0 && index+delta < a.viewer.sequence.len().to_i32() && delta != 0 { adjacent(mut a,delta) }
         else { a.focus = "quick" }
-    } else if id == "jumpback" || id == "jumpforward" {
-        skip(mut a,if id == "jumpback" { -1 } else { 1 },false)
     } else {
         transport(mut a.viewer,id)
     }
@@ -153,19 +153,19 @@ fn video_move(mut a: App, dir: str, held: bool) needs { Browser } {
     if a.viewer.tv.countdown > 0 { a.focus = destination(a,dir) }
     else if a.viewer.tv.panel != "" {
         if dir == "left" { close_panel(mut a) }
-        else if !horizontal && a.viewer.tv.panel == "details" {
-            Browser.scroll_details(if dir == "down" { 1 } else { -1 })
-        } else if dir != "right" { a.focus = destination(a,dir) }
+        else if !horizontal { a.focus = destination(a,dir) }
+    } else if a.focus == "description" {
+        if !horizontal {
+            let moved = Browser.scroll_details(if dir == "down" { 1 } else { -1 })
+            if !moved && dir == "up" { a.focus = "toggle" }
+        }
     } else if a.focus == "quick" && horizontal {
         skip(mut a,if dir == "left" { -1 } else { 1 },held)
-    } else if a.viewer.tv.preview >= 0 {
-        a.focus = destination(a,dir)
-    } else if dir == "up" {
-        a.focus = if a.focus == "queue" { "toggle" } else { "quick" }
-    } else if dir == "down" {
-        if a.focus == "quick" { a.focus = "toggle" }
-        else if valid(a,"queue") { a.focus = "queue" }
-    } else { a.focus = destination(a,dir) }
+    } else if a.viewer.tv.preview < 0 {
+        if dir == "up" { a.focus = "quick" }
+        else if dir == "down" { a.focus = if a.focus == "quick" { "toggle" } else { "description" } }
+        else { a.focus = destination(a,dir) }
+    }
 }
 
 fn media_key(key: str, code: i32) -> str {
@@ -173,8 +173,8 @@ fn media_key(key: str, code: i32) -> str {
     if key == "MediaPause" || code == 19 { return "pause" }
     if key == "MediaPlayPause" || code == 179 { return "toggle" }
     if key == "MediaStop" || code == 413 || code == 178 { return "leave" }
-    if key == "MediaRewind" || code == 412 { return "jumpback" }
-    if key == "MediaFastForward" || code == 417 { return "jumpforward" }
+    if key == "MediaRewind" || code == 412 { return "rewind" }
+    if key == "MediaFastForward" || code == 417 { return "forward" }
     if key == "MediaTrackNext" || code == 176 { return "next" }
     if key == "MediaTrackPrevious" || code == 177 { return "prev" }
     ""
@@ -188,7 +188,7 @@ fn media_command(mut a: App, id: str, held: bool) needs { Browser } {
     stop_countdown(mut a)
     a.viewer.tv.panel = ""
     a.focus = "quick"
-    if id == "jumpback" || id == "jumpforward" { skip(mut a,if id == "jumpback" { -1 } else { 1 },held) }
+    if id == "rewind" || id == "forward" { skip(mut a,if id == "rewind" { -1 } else { 1 },held) }
     else if a.viewer.tv.preview >= 0 && id != "prev" && id != "next" {
         a.viewer.tv.resume = id != "pause"
         finish_seek(mut a,true)
