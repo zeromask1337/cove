@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blood TV Lab</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 42 48" aria-hidden="true"><path fill="#ff644e" d="M21 1C15 9 2 21 2 30a19 17 0 0 0 38 0C40 21 28 9 21 1Z"/><path d="M5 31 26 10M8 39 32 15M15 43 36 22" fill="none" stroke="#111114" stroke-width="2.8"/></svg>
+  Blood<span>TV Lab</span></div>
+  <div class="browser">Chromium 87<span id="res"></span></div>
+  <button id="profile" title="Switch TV"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/></svg>
+    <span id="model">43″ NanoCell</span><svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg></button>
+  <button id="calibrate">Calibrate TV</button>
+</header>
+<main>
+  <canvas id="field" aria-label="Animated Blood workload"></canvas>
+  <div id="metrics">
+    <div class="eyebrow"><i id="dot"></i><span id="state">Starting</span></div>
+    <div class="hero"><span id="fps">–</span> <small>FPS</small></div>
+    <dl><div><dt>Frame p95</dt><dd id="p95">–</dd></div><div><dt>Blood work</dt><dd id="work">–</dd></div></dl>
+  </div>
+  <div id="timeline"><div class="scale"><span>Frame time</span><span id="budget"></span></div><canvas id="trace"></canvas></div>
+</main>
+<footer>
+  <div class="controls">
+    <div class="control"><label>Work per frame</label><div class="stepper">
+      <button id="less" aria-label="Lower work">−</button><button id="load">250k steps</button><button id="more" aria-label="Raise work">+</button>
+    </div></div>
+    <div class="control"><label>CPU slowdown</label><div class="stepper">
+      <button id="faster" aria-label="Less CPU slowdown">−</button><button id="mode" title="Cycle preset">4×</button><button id="slower" aria-label="More CPU slowdown">+</button>
+    </div></div>
+    <button id="pause"><svg viewBox="0 0 24 24"><path id="playIcon" fill="currentColor" stroke="none" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg><span>Pause</span></button>
+    <button id="run" class="primary"><svg viewBox="0 0 24 24"><path d="M3 19a10 10 0 1 1 18 0H3ZM12 14l5-6M5 12h1m6-7v1m6 6h1"/></svg>Run benchmark</button>
+  </div>
+  <div class="hints"><span><kbd>←</kbd><kbd>→</kbd> Move <kbd>↵</kbd> Select <kbd>Esc</kbd> Back</span><span id="fit"></span></div>
+</footer>
+<div id="overlay" hidden>
+  <section role="dialog" aria-modal="true" aria-labelledby="heading" aria-describedby="note" aria-live="polite">
+    <div id="source" class="eyebrow">Blood TV Lab</div>
+    <h1 id="heading">Running benchmark</h1>
+    <progress max="1" value="0"></progress>
+    <table hidden><thead><tr><th>Median</th><th>Sandbox</th><th>TV browser</th><th>Difference</th></tr></thead><tbody></tbody></table>
+    <p id="note"></p>
+    <button id="close" class="primary">Back to live test</button>
+  </section>
+</div>
+<script src="bench.js"></script><script src="lab.js"></script>
+</body></html>

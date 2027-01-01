@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood · TV calibration</title>
+<style>
+*{box-sizing:border-box} body{margin:0;height:100vh;display:flex;align-items:center;color:#fff;background:#101419;font:2.1vw Arial,sans-serif}
+main{width:80vw;margin:auto} b{color:#c3fd70;font:700 1.65vw Arial,sans-serif;letter-spacing:.13em}h1{font-size:5.7vw;line-height:1.04;letter-spacing:-.04em;margin:3vw 0} p{color:#bfccd1}div#track{height:.68vw;background:#30383f;border-radius:1vw;margin:4vw 0;overflow:hidden}#bar{display:block;width:1%;height:100%;background:#c3fd70;transition:width .2s}
+</style><main><b>BLOOD &nbsp; / &nbsp; TV CALIBRATION</b><h1>Loading the test…</h1><div id="track"><i id="bar"></i></div><p>Keep this tab visible for a few seconds.</p></main>
+<script src="/bench.js"></script>
+<script>
+const heading = document.querySelector('h1'), note = document.querySelector('p');
+function show(text, amount) {
+  heading.textContent = text;
+  document.getElementById('bar').style.width = (amount*100)+'%';
+}
+(async function() {
+  const wasm = await fetch('/engine.wasm');
+  const engine = await Bench.load(await wasm.arrayBuffer());
+  const sample = await Bench.measure(engine,show);
+  note.textContent = 'Blood '+sample.wasm.toFixed(1)+' ms   ·   Layout '+sample.layout.toFixed(1)+' ms   ·   Frame '+sample.frame.toFixed(1)+' ms';
+  show('Sending results to your Mac…',0.95);
+  if (!sample.wasm || !sample.layout || !sample.frame || document.hidden) throw Error('Keep this tab visible and refresh.');
+  const result = await fetch('/sample',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sample)});
+  if (!result.ok) throw Error('Could not save this measurement. Refresh to retry.');
+  show('Done. You can close this tab.',1);
+})().catch(err => show(err.message,0));
+</script></html>

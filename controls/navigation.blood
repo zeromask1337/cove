@@ -1,0 +1,51 @@
+namespace cove
+
+// Rows stop at the edge. A photo sequence can wrap in either direction.
+@export("step")
+pub fn step(index: i32, delta: i32, count: i32, wrap: i32) -> i32 {
+    if count <= 0 { return -1 }
+    let next = index + delta
+    if next < 0 {
+        if wrap == 1 { return count - 1 }
+        return 0
+    }
+    if next >= count {
+        if wrap == 1 { return 0 }
+        return count - 1
+    }
+    next
+}
+
+@export("seek")
+pub fn seek(elapsed: i32, change: i32, duration: i32) -> i32 {
+    if duration <= 0 { return 0 }
+    let target = elapsed + change
+    if target < 0 { return 0 }
+    if target > duration { return duration }
+    target
+}
+
+// Near the end treat a title as finished. A short clip can still be resumed.
+@export("resume_at")
+pub fn resume_at(elapsed: i32, duration: i32) -> i32 {
+    if elapsed < 3 { return 0 }
+    if duration - elapsed <= 2 { return 0 }
+    elapsed
+}
+
+test "selection boundaries" {
+    assert step(0, -1, 0, 0) == -1
+    assert step(0, -1, 7, 0) == 0
+    assert step(0, -1, 7, 1) == 6
+    assert step(6, 1, 7, 1) == 0
+    assert step(5, 1, 7, 0) == 6
+    assert step(5, 5, 7, 0) == 6
+}
+
+test "video controls and a finished item" {
+    assert seek(5, -10, 124) == 0
+    assert seek(121, 10, 124) == 124
+    assert seek(43, 10, 124) == 53
+    assert resume_at(124, 124) == 0
+    assert resume_at(42, 124) == 42
+}
