@@ -4,7 +4,7 @@ const path = require('node:path');
 const bytes = fs.readFileSync(process.argv[2]);
 const mod = new WebAssembly.Module(bytes);
 const names = WebAssembly.Module.exports(mod).map(exp => exp.name);
-for (const name of ['step','seek','resume_at']) {
+for (const name of ['step','seek','resume_at','jump_ms','start_ms']) {
   if (!names.includes(name)) throw new Error('Missing Blood export ' + name);
 }
 if (WebAssembly.Module.imports(mod).length) throw new Error('Expected freestanding controls');

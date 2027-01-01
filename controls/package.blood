@@ -3,5 +3,5 @@ Package {
     version: "0.1.0"
     toolchain: "0.0.30"
     caps: []
-    ffi: Ffi { symbols: ["step", "seek", "resume_at"] }
+    ffi: Ffi { symbols: ["step", "seek", "resume_at", "jump_ms", "start_ms"] }
 }

@@ -1,6 +1,10 @@
 # Sample media
 
-These are free photographs from [Unsplash](https://unsplash.com/license). They illustrate a fictional library. The names, formats, dates, durations, file sizes and watch history are examples. No photos or video files were read from the Toshiba disk.
+Cove's Toshiba demo runs entirely from local samples. It makes no requests to Keenetic and reads no files from the Toshiba disk.
+
+All six video covers play the same original sailboat animation, [sunset.webm](media/sunset.webm). The silent 36-second clip uses VP9 at 640 × 360 and 24 fps. Each cover has its own ID so you can test independent resume positions even with a shared video URL. The demo starts After Hours at 8 seconds and Pacific Break at 12 seconds. The other four start at zero.
+
+The covers and photos below are free photographs from [Unsplash](https://unsplash.com/license). Each photo opens the same local WebP image used for its thumbnail. Titles, dates, photo filenames, dimensions, file sizes, favorites and initial watch history are fictional.
 
 | Sample | Source |
 |---|---|

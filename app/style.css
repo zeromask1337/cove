@@ -67,14 +67,15 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .poster{position:relative;border-radius:.85vw;overflow:hidden;height:9.66vw}
 #tv .tile strong{font-size:1.49vw;font-weight:520;display:block;margin-top:.96vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #tv.viewer{--bg:#06090a;--paper:#fff;--ink:#121619;--tint:#27292d;--soft:#dfdfdf;background:#06090a;color:#fff}
-#tv .viewpicture,#tv .viewpicture:after{position:absolute;inset:0}
+#tv video,#tv.viewer .scene,#tv .viewpicture,#tv .viewpicture:after{position:absolute;inset:0}
+#tv video{width:100%;height:100%;object-fit:contain;background:#000}
 #tv .viewpicture:after{content:"";background:linear-gradient(180deg,#02050bc9,transparent 24%,transparent 60%,#030406dc 96%)}
 #tv .viewpicture img{object-fit:contain;transform:rotate(var(--angle)) scale(var(--zoom))}
-#tv .viewpicture.film img{object-fit:cover}
 #tv .viewerinfo{position:absolute;left:4.25vw;right:4.25vw;top:3.1vw;justify-content:space-between;font-size:1.55vw;letter-spacing:0;text-shadow:0 .2vw .5vw #0007}
 #tv .viewerinfo h1{font-size:2.48vw;margin-top:.62vw;letter-spacing:-.08vw}
 #tv .viewerinfo .kicker{color:#fff}
 #tv .transport{position:absolute;bottom:3.9vw;left:4.25vw;right:4.25vw}
+#tv .notice:not(:empty){margin:0 auto 1.4vw;width:max-content;padding:.6vw 1.2vw;border-radius:4vw;background:#090c12d9;font-size:1.5vw}
 #tv .timebar{gap:1.4vw;margin-bottom:1.9vw;font-variant-numeric:tabular-nums;font-weight:510}
 #tv .timebar .line{flex:1}
 #tv .transport .actions{justify-content:center;gap:1.4vw}
@@ -89,9 +90,11 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .empty h1{font-size:3.15vw}
 #tv .empty p{color:var(--soft);font-size:1.68vw}
 #tv .empty .primary{margin-top:1vw}
+#tv .failure{background:#08090cdc}
+#tv .failure .primary{margin-top:0}
+#tv .failure .actions{margin-top:.8vw}
 #tv .restart,#tv .ghost{font-size:1.54vw;gap:.56vw;height:4.7vw;padding:0 1.48vw;color:var(--paper);background:var(--tint);border:.09vw solid #ffffff24}
 #tv .ghost{color:#fff;background:#1d2126df;border:.1vw solid #ffffff50}
 #tv.cinema .restart{background:#16191dc4;border:.1vw solid #ffffff57}
 #tv .restart svg{height:1.76vw;width:1.76vw}
-#tv.sliding .viewerinfo,#tv.sliding .transport,#tv.sliding .viewpicture:after{opacity:0;transition:opacity .4s}
-#tv.sliding.show-tools .transport,#tv.sliding.show-tools .viewpicture:after{opacity:1}
+#tv.sliding:not(.show-tools) .viewerinfo,#tv.sliding:not(.show-tools) .transport,#tv.sliding:not(.show-tools) .viewpicture:after{opacity:0;transition:opacity .4s;pointer-events:none}
