@@ -88,6 +88,10 @@ function primitives(screen,ui,send) {
   }
   return {
     focus,
+    scroll_details(direction) {
+      const body=ui.querySelector('.panel section');
+      body.scrollTop+=direction*Math.floor(body.clientHeight*0.8);
+    },
     render(css,html,key,back) {
       screen.className=css;
       ui.innerHTML=html;
@@ -307,6 +311,11 @@ async function browser(bind) {
   window.addEventListener('blur',()=>{
     if (drag) send('scrub','cancel');
     drag=null;
+  });
+  // Native Tab can move focus independently. Programmatic focus already
+  // has the active class and must not re-enter the running Wasm handler.
+  screen.addEventListener('focusin',e=>{
+    if (e.target.matches('.movie [data-action]:not(.active)')) send('player-focus',action(e));
   });
   screen.addEventListener('input',e=>send('input',e.target.value));
   screen.addEventListener('error',e=>{ if (e.target.closest?.('.network-art')) e.target.remove(); },true);

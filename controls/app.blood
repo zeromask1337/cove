@@ -321,6 +321,15 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         }
         Browser.tools(false)
         return false
+    } else if name == "player-focus" {
+        if viewing(a) && video(a.viewer) && valid(a,data) {
+            a.focus = data.clone()
+            a.viewer.tv.hidden = false
+            Browser.focus(data)
+            Browser.tools(true)
+            video_timer(a.viewer)
+        }
+        return false
     } else if name == "pointermove" {
         if viewing(a) && video(a.viewer) {
             a.viewer.tv.hidden = false

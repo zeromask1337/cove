@@ -152,7 +152,9 @@ fn video_move(mut a: App, dir: str, held: bool) needs { Browser } {
     if a.viewer.tv.countdown > 0 { a.focus = destination(a,dir) }
     else if a.viewer.tv.panel != "" {
         if dir == "left" { close_panel(mut a) }
-        else if dir != "right" { a.focus = destination(a,dir) }
+        else if !horizontal && a.viewer.tv.panel == "details" {
+            Browser.scroll_details(if dir == "down" { 1 } else { -1 })
+        } else if dir != "right" { a.focus = destination(a,dir) }
     } else if a.focus == "quick" && horizontal {
         skip(mut a,if dir == "left" { -1 } else { 1 },held)
     } else if a.viewer.tv.preview >= 0 {
