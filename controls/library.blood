@@ -1,0 +1,213 @@
+namespace cove
+
+struct Item {
+    id: str = ""
+    title: str = ""
+    kind: str = ""
+    src: str = ""
+    poster: str = ""
+    quality: str = ""
+    description: str = ""
+    filename: str = ""
+    date: str = ""
+    count: i64 = -1
+    at: i32 = 0
+    duration: i32 = 0
+    liked: bool = false
+}
+
+fn catalog() -> Vec<Item> {
+    let files = Vec.new<Item>()
+    let movies: [(str,str,str,i32); 6] = [
+        ("bay","After Hours","2025",8000), ("summit","Above the Clouds","2026",0),
+        ("dune","Desert Roads","2024",0), ("surf","Pacific Break","2026",12000),
+        ("green","The Highlands","2025",0), ("night","Tokyo Lights","2025",0)
+    ]
+    for (id,title,year,at) in movies {
+        files.push(Item { id: id.clone(), title: title.clone(), date: year.clone(), at,
+            kind: "video", duration: 36000, quality: "360p", description: "Silent sample",
+            filename: "sunset.webm", src: "media/sunset.webm", poster: "media/$id.webp", liked: id == "green" })
+    }
+    for (id,title) in [("cliff","Across the lake"),("car","Pine forest"),("hike","Along the ridge"),
+                       ("ice","The jetty"),("camper","Base camp"),("river","Last light")] {
+        let n = files.len()
+        files.push(Item { id: id.clone(), title: title.clone(), kind: "photo", date: "${n+2} Aug 2026",
+            quality: "4032 × 3024", src: "media/$id.webp", poster: "media/$id.webp",
+            filename: "DSC_0${455+n}.jpg", liked: id == "cliff" || id == "river" })
+    }
+    files
+}
+
+struct Folder {
+    id: str = "0"
+    title: str = ""
+    group: str = "folders"
+    entries: Vec<Item> = Vec.new<Item>()
+    start: i64 = 0
+    total: i64 = -1
+    returned: i64 = 0
+    next: i64 = -1
+    offsets: Vec<i64> = Vec.new<i64>()
+    loaded: bool = false
+    index: u64 = 0
+    picked: str = ""
+}
+
+struct Network {
+    url: str = ""
+    mode: str = ""
+    base: str = ""
+    control: str = ""
+    service: str = "urn:schemas-upnp-org:service:ContentDirectory:1"
+    name: str = "Keenetic"
+    folder: Folder = Folder {}
+    trail: Vec<Folder> = Vec.new<Folder>()
+    favorites: Vec<Item> = Vec.new<Item>()
+    watched: Map<str,Item> = Map.new<str,Item>()
+    pending: bool = false
+    offset: i64 = 0
+    error: str = ""
+}
+
+struct App {
+    demo: Vec<Item> = catalog()
+    group: str = "videos"
+    picked: str = "bay"
+    old_group: str = "videos"
+    old_picked: str = "bay"
+    network: bool = false
+    net: Network = Network {}
+    picker: str = ""
+    address: str = ""
+    mode: str = "description"
+    helper: str = ""
+    invalid: bool = false
+    focus: str = "open"
+    rows: Vec<Vec<str>> = Vec.new<Vec<str>>()
+    list: Vec<Item> = Vec.new<Item>()
+    index: u64 = 0
+    viewer: Viewer = Viewer {}
+}
+
+fn find_id(items: Vec<Item>, id: str) -> i32 {
+    for i in 0..items.len() {
+        if items[i].id == id { return i.to_i32() }
+    }
+    -1
+}
+
+fn select(mut a: App, index: u64) {
+    a.index = index
+    let id = if index < a.list.len() { a.list[index].id.clone() } else { "" }
+    if a.network {
+        a.net.folder.index = index
+        a.net.folder.picked = move id
+    } else { a.picked = move id }
+}
+
+fn refresh_list(mut a: App) {
+    a.list.clear()
+    if a.network {
+        let f = a.net.folder
+        for t in f.entries {
+            if f.group == "folders" || f.group == "stars" || t.kind == "folder" || "${t.kind}s" == f.group {
+                a.list.push(t.clone())
+            }
+        }
+        let idx = restore_index(find_id(a.list,f.picked), f.index.to_i32(), a.list.len().to_i32())
+        select(mut a, if idx < 0 { 0 } else { idx.to_u64() })
+    } else {
+        for t in a.demo {
+            if "${t.kind}s" == a.group || (a.group == "stars" && t.liked) { a.list.push(t.clone()) }
+        }
+        let i = find_id(a.list,a.picked)
+        select(mut a, if i < 0 { 0 } else { i.to_u64() })
+    }
+}
+
+fn favorite_page(mut n: Network, start: i64) {
+    let total = n.favorites.len().to_i64()
+    let offset = if start >= total && start >= PAGE { start - PAGE } else { start }
+    let f = Folder { group: "stars", title: "Favorites", start: offset, total, loaded: true,
+        picked: n.folder.picked.clone(), index: n.folder.index }
+    for i in offset.to_u64()..n.favorites.len() {
+        if f.entries.len() == PAGE.to_u64() {
+            f.next = offset+PAGE
+            break
+        }
+        f.entries.push(n.favorites[i].clone())
+    }
+    f.returned = f.entries.len().to_i64()
+    n.folder = move f
+}
+
+fn save_item(mut a: App, t: Item) {
+    if !a.network {
+        let i = find_id(a.demo,t.id)
+        if i >= 0 { a.demo[i.to_u64()] = t.clone() }
+        return
+    }
+    if t.kind == "video" { a.net.watched.insert(t.id.clone(),t.clone()) }
+    let i = find_id(a.net.favorites,t.id)
+    if i >= 0 {
+        if t.liked { a.net.favorites[i.to_u64()] = t.clone() }
+        else { let _ = a.net.favorites.try_remove(i.to_u64()) }
+    } else if t.liked { a.net.favorites.push(t.clone()) }
+    for f in mut a.net.trail {
+        for item in mut f.entries { if item.id == t.id && item.src == t.src { item = t.clone() } }
+    }
+    for item in mut a.net.folder.entries { if item.id == t.id && item.src == t.src { item = t.clone() } }
+    if a.net.folder.group == "stars" {
+        let start = a.net.folder.start
+        favorite_page(mut a.net,start)
+    }
+}
+
+test "demo order, independent clocks and favorites" {
+    let a = App {}
+    refresh_list(mut a)
+    assert a.list.len() == 6 && a.list[0].at == 8000 && a.list[3].at == 12000
+    let t = a.list[0].clone()
+    t.at = 20000
+    save_item(mut a,t)
+    refresh_list(mut a)
+    assert a.list[0].at == 20000 && a.list[3].at == 12000
+    a.group = "photos"
+    refresh_list(mut a)
+    assert a.list.len() == 6 && a.list[0].title == "Across the lake"
+    a.group = "stars"
+    refresh_list(mut a)
+    assert a.list.len() == 3 && a.list[0].id == "green" && a.list[2].id == "river"
+}
+
+test "favorite pages restore the nearest surviving row without a server fetch" {
+    let a = App { network: true }
+    for i in 0..8 {
+        save_item(mut a,Item { kind: "video", id: "$i", liked: true })
+    }
+    filter(mut a.net,"stars")
+    folder_focus(mut a)
+    assert a.list.len() == 6
+    favorite_page(mut a.net,6)
+    folder_focus(mut a)
+    select(mut a,1)
+    for id in ["7","6"] {
+        assert a.net.folder.picked == id
+        save_item(mut a,Item { kind: "video", id: id.clone(), liked: false })
+        folder_focus(mut a)
+    }
+    assert a.net.folder.start == 0 && a.list.len() == 6
+}
+
+test "a reindexed DLNA object only resumes the same stream" {
+    let a = App { network: true }
+    save_item(mut a,Item { id: "x", src: "url", kind: "video", liked: true, at: 8000, duration: 36000 })
+    for src in ["url","other"] {
+        let items = Vec.new<Item>()
+        items.push(Item { id: "x", src: src.clone(), kind: "video" })
+        accept_page(mut a.net,move items,1,1)
+        folder_focus(mut a)
+        assert a.list[0].liked
+        assert a.list[0].at == (if src == "url" { 8000 } else { 0 })
+    }
+}

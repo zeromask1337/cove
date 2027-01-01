@@ -10,11 +10,13 @@ if [[ -z "${BLOOD_WASM_LD:-}" ]] && ! command -v wasm-ld >/dev/null; then
   export BLOOD_WASM_LD="$rustroot/lib/rustlib/$host/bin/gcc-ld/wasm-ld"
   export DYLD_LIBRARY_PATH="$rustroot/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
 fi
-export BLOOD_CPU=-mno-simd128
 if [[ "${1:-}" != "--lab" ]]; then
   mkdir -p "$root/.tools"
   cd controls
-  entry=cove.step
+  entry=cove.init
+  export COVE_WASM_LD="${BLOOD_WASM_LD:-$(command -v wasm-ld)}"
+  export COVE_LIBRARY_PATH="${DYLD_LIBRARY_PATH:-}"
+  export BLOOD_WASM_LD="$root/scripts/browser-ld.sh"
   output="$root/.tools/cove.wasm"
 else
   cd engine
@@ -23,8 +25,8 @@ else
 fi
 "$blood" check
 "$blood" test
-"$blood" build "$entry" --release --opt z --target wasm32-unknown-unknown --emit cdylib -o "$output"
+BLOOD_CPU=-mno-simd128 "$blood" build "$entry" --release --opt z --target wasm32-unknown-unknown --emit cdylib -o "$output"
 chmod 644 "$output"
-if [[ "$entry" == cove.step ]]; then
-  node "$root/scripts/embed-controls.cjs" "$output"
+if [[ "$entry" == cove.init ]]; then
+  node "$root/scripts/generate-bridge.cjs" "$output"
 fi

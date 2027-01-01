@@ -1,0 +1,35 @@
+namespace cove
+
+// The bridge generator reads these signatures. Input slices are UTF-8.
+// Variable-length host results are copied before the next browser call.
+extern service Browser {
+    fn render(css: [u8], html: [u8], focus: [u8], history: bool) = "web_render"
+    fn focus(key: [u8]) = "web_focus"
+    fn status(text: [u8]) = "web_status"
+    fn progress(elapsed: [u8], duration: [u8], fraction: i32) = "web_progress"
+    fn timer(event: [u8], ms: i32) = "web_timer"
+    fn tools(show: bool) = "web_tools"
+    fn mount(kind: [u8], src: [u8], poster: [u8], title: [u8]) = "web_mount"
+    fn release() = "web_release"
+    fn play() = "web_play"
+    fn pause() = "web_pause"
+    fn media(key: [u8]) -> i32 = "web_media"
+    fn seek(ms: i32) -> bool = "web_seek"
+    fn remove_poster() = "web_remove_poster"
+    fn request(url: [u8], body: [u8], mime: [u8], header: [u8], value: [u8], limit: i32, timeout: i32) = "web_request"
+    fn abort() = "web_abort"
+    fn url(path: [u8], base: [u8]) -> u32 = "web_url"
+    fn parse(text: [u8]) -> i32 = "web_parse"
+    fn node(parent: i32, tag: [u8], index: i32) -> i32 = "web_node"
+    fn field(node: i32, key: [u8]) -> u32 = "web_field"
+    fn copy(mut output: [u8]) = "web_copy"
+}
+
+fn result(n: u32) -> str needs { Browser } {
+    let b = std.bytes.Bytes.zeroed(n.to_u64())
+    Browser.copy(mut b.slice_mut(0,n.to_u64()))
+    b.into_str() ?? ""
+}
+
+@export("init")
+pub fn init() -> u64 { std.hot.box_new(App {}) }

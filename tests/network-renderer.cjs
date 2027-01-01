@@ -94,6 +94,10 @@ async function run(){
     await check('row-0');
     assert.equal(await text('.feature h1'),'Twin <clip> & "waves"');
     assert.equal(await js('document.querySelectorAll(".entry").length'),6);
+    assert.match(await text('.feature .specs'),/0:36/);
+    await key('ArrowDown');
+    assert.match(await text('.feature .specs'),/1600 × 1080/);
+    await key('ArrowUp');
     assert.equal(await js('!!document.querySelector("clip")'),false);
   }
   async function play(id) {
@@ -131,6 +135,31 @@ async function run(){
   await key('Back');
   await check('row-1');
   await wait(960);
+  assert.equal(await text('.feature h1'),'Slow');
+
+  // Fail a page request, then hold the retry until after Back. Both requests
+  // must use the server's offset of three and the old row must survive.
+  await js(`(()=>{
+    const fetch=window.fetch;
+    window.offsets=[];
+    window.fetch=(url,options)=>{
+      window.offsets.push(new DOMParser().parseFromString(options.body,'application/xml')
+        .querySelector('StartingIndex').textContent);
+      if (window.offsets.length===1) return Promise.reject(new TypeError('interrupted'));
+      window.fetch=fetch;
+      window.retrySignal=options.signal;
+      return new Promise(resolve=>{window.finishRetry=()=>resolve(new Response('invalid'));});
+    };
+  })()`);
+  await key('ArrowRight','Enter');
+  await check('browse-retry');
+  await key('Enter');
+  await check('up');
+  await key('Back');
+  assert.deepEqual(await js('window.offsets'),['3','3']);
+  assert.ok(await js('window.retrySignal.aborted'));
+  await js('window.finishRetry()');
+  await check('row-1');
   assert.equal(await text('.feature h1'),'Slow');
   await key('ArrowRight','Enter');
   await check('row-0');
@@ -203,20 +232,24 @@ async function run(){
   assert.equal(await text('.hero h1'),'After Hours');
   console.log('Direct SOAP, nested folders, Back, paging, photo retry, duplicate titles and HTTP video passed.');
 
-  const probe=(path,id='0')=>js(`(async()=>{
-    try{return await new CoveDLNA.Source('${server}${path}').list('${id}',0);}
-    catch(e){return e.message;}
-  })()`);
-  assert.match(await probe('/upnp/invalid'),/invalid XML/);
-  assert.match(await probe('/upnp/other'),/No ContentDirectory/);
-  const unknown=await probe('/device.xml','unknown');
-  assert.equal(unknown.total,null);
-  assert.equal(unknown.next,1);
-  const page=await probe('/device.xml','trips');
-  assert.equal(page.items[0].seconds,36);
-  assert.equal(page.items[1].quality,'1600 × 1080');
-  assert.notEqual(page.items[0].id,page.items[3].id);
-  assert.equal(page.items[0].id,(await probe('/device.xml','trips')).items[0].id);
+  // Check parsing through the real source picker and Blood's rendered state.
+  for (const [path,message] of [['/upnp/invalid',/invalid XML/],['/upnp/other',/No ContentDirectory/]]) {
+    await sources();
+    await key('Enter');
+    await enterAddress(server+path);
+    await check('browse-retry');
+    assert.match(await text('[role=alert]'),message);
+    await key('Back','ArrowDown','Enter');
+  }
+  await sources();
+  await key('Enter');
+  await enterAddress(server+'/device.xml');
+  await check('row-1');
+  await click('row-3');
+  await check('row-0');
+  assert.equal(await text('.directory-path span'),'1–1');
+  assert.ok(await js('!!document.querySelector("[data-action=nextpage]")'));
+  await key('Back','Back','ArrowDown','Enter');
   await sources();
   await key('Enter');
   await click('mode');

@@ -19,7 +19,7 @@ function pack(html) {
   return html
     .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>')
     .replace(/<script src="([\w.-]+\.js)"><\/script>/g,(_,name)=>{
-      const assets = name==='source.js' ? 'window.coveMedia='+JSON.stringify(media)+';\n' : '';
+      const assets = name==='bridge.js' ? 'window.coveMedia='+JSON.stringify(media)+';\n' : '';
       return '<script>'+assets+read(name)+'</script>';
     });
 }

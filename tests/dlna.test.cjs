@@ -1,10 +1,8 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const {address,browse,readText,pageSize} = require('../app/dlna.js');
-const {createTV} = require('../scripts/tv.cjs');
+const {address,readText} = require('../scripts/browser-host.cjs');
+const {createTV,browse} = require('../scripts/tv.cjs');
 const {fixture,listen,rootFolder} = require('./dlna-fixture.cjs');
 const host='127.0.0.1';
 
@@ -50,60 +48,4 @@ test('the helper serves one peer and a fixed upstream, rejects unsolicited write
   const fault=await post({objectId:'missing',start:0});
   assert.equal(fault.status,500);
   assert.match(await fault.text(),/<errorCode>701/);
-});
-
-function folders(source) {
-  const window={CoveDLNA:{pageSize}};
-  for(const file of ['controls','folders']) {
-    vm.runInNewContext(fs.readFileSync('app/'+file+'.js','utf8'),{window,setTimeout,clearTimeout,AbortController});
-  }
-  const controls=new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(window.coveWasm,'base64'))).exports;
-  controls.__wasm_call_ctors?.();
-  return new window.CoveFolders(source,controls,()=>{});
-}
-
-test('Back cancels a late child or page, and retry retains the server cursor',async()=>{
-  const listing={start:0,returned:2,total:5,next:2,items:[
-    {type:'folder',title:'A',id:'a',objectId:'one'},{type:'folder',title:'B',id:'b',objectId:'two'}]};
-  const calls=[];
-  const browser=folders({rootId:'0',list:(id,start,signal)=>new Promise((resolve,reject)=>{
-    calls.push({id,start,signal,resolve,reject});
-  })});
-  const first=browser.load();
-  calls[0].resolve(listing);
-  await first;
-  browser.select(1);
-  const pending=browser.enter(browser.items[1]);
-  assert.equal(calls[1].id,'two');
-  assert.ok(browser.back());
-  assert.ok(calls[1].signal.aborted);
-  calls[1].resolve({items:[]});
-  await pending;
-  assert.equal(browser.current.picked,'b');
-  const next=browser.turn(true);
-  calls[2].reject(Error('connection interrupted'));
-  await next;
-  assert.match(browser.pending.error,/interrupted/);
-  const retry=browser.retry();
-  assert.equal(calls[3].start,2);
-  assert.ok(browser.back());
-  calls[3].resolve({items:[]});
-  await retry;
-  assert.equal(browser.current.picked,'b');
-  assert.equal(browser.current.page.start,0);
-  assert.equal(browser.pending,null);
-});
-
-test('favorite pages restore the nearest surviving row without a server fetch',()=>{
-  const browser=folders({});
-  for(let i=0;i<8;i++) browser.favorite({type:'video',id:String(i)});
-  browser.filter('stars');
-  assert.equal(browser.items.length,6);
-  browser.turn(true);
-  browser.select(1);
-  browser.favorite(browser.items[1]);
-  assert.equal(browser.current.picked,'6');
-  browser.favorite(browser.items[0]);
-  assert.equal(browser.current.page.start,0);
-  assert.equal(browser.items.length,6);
 });

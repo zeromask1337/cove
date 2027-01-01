@@ -32,19 +32,23 @@ The network path has been tested with a loopback fixture in Chromium 87. The act
 | Command | Purpose |
 |---|---|
 | `npm run setup` | Install the pinned Blood and desktop tools locally on Apple Silicon macOS with Rosetta and Node 20+. |
-| `npm run build` | Check and test the Blood controls, compile to WebAssembly, then export a single offline file in `dist/Cove.html`. |
-| `npm run export` | Rebuild just the standalone HTML using the checked-in controls. |
+| `npm run build` | Check and test the Blood app, compile it to WebAssembly, generate the browser bridge and export `dist/Cove.html`. |
+| `npm run export` | Rebuild just the standalone HTML using the checked-in bridge and embedded WebAssembly. |
 | `npm test` | Run unit checks, offline Cinema playback and the isolated network suite in Chromium 87. |
 | `npm run test:network` | Exercise both TV launch modes with a loopback DLNA fixture and the pinned desktop runtime. |
 | `npm run lab` | Open the separate benchmark and calibration dashboard. |
 | `npm run lab:build` | Rebuild the benchmark module. |
 | `npm run lab:test` | Check both TV profiles and the benchmark interface. |
 
-[Blood](controls/navigation.blood) handles selection, ten-second jumps and resume boundaries. The player remembers positions from three seconds in until the last two seconds. [The browser layer](app/playback.js) uses media events for timing, checks seek ranges and keeps one video element mounted while [Cinema](app/ui.js) redraws the controls. Both the app and the standalone export work without a server.
+### Where to make changes
 
-[The demo catalog](app/source.js) stays local. [The DLNA client](app/dlna.js) reads one page at a time. [Folder state](app/folders.js) keeps the path, selection and session history. [The optional helper](scripts/tv.cjs) serves the same export in memory. See the [integration notes](docs/media-player.md).
+Cove's application logic lives in [Blood](controls/). [The event handler](controls/app.blood) owns remote input, navigation and screen transitions. [The library](controls/library.blood) tracks folders, favorites and saved positions. [The player](controls/player.blood) handles playback and slideshow events. [The DLNA client](controls/dlna.blood) builds SOAP requests and interprets XML. [The view](controls/view.blood) produces the markup and focus rows. [CSS](app/style.css) controls the layout.
 
-The build targets freestanding wasm32 with SIMD disabled. Rebuilding requires Clang with wasm32 support and wasm-ld. The build script can use the linker from Rust. Commit regenerated `app/controls.js` with any changes to the Blood code.
+Run `npm run build` after editing Blood. Commit the regenerated [bridge](app/bridge.js) alongside your source changes. The bridge is the only script loaded by [the player](app/index.html). It embeds the compiled module so both the local player and standalone export open without a server. Chromium 87 loads the module asynchronously.
+
+The [generator](scripts/generate-bridge.cjs) reads [Blood's browser service declarations](controls/browser.blood) and the compiled module’s import table. It emits UTF-8 and numeric bindings and includes the [browser adapters](scripts/browser-host.cjs) for DOM updates, events, media, timers, HTTP, URLs and XML. To add a browser operation, declare it in the service and implement its primitive in the adapter. The build rejects unexpected imports and mismatched adapter argument counts. The optional [Node helper](scripts/tv.cjs) calls the same compiled Blood SOAP builder.
+
+The build targets wasm32 with SIMD disabled. Rebuilding requires Clang with wasm32 support and wasm-ld. The build script can use the linker from Rust. See the [integration notes](docs/media-player.md) for network behavior and acceptance checks.
 
 ## TV testing
 
