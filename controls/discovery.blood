@@ -70,10 +70,13 @@ fn open_server(mut a: App, key: str) needs { Browser } {
     a.network = true
     Browser.abort()
     if a.net.server != server.id {
-        a.net = Network { server: server.id.clone(), name: server.name.clone(), base: server.base.clone(), mode: "helper" }
+        a.net = Network { server: server.id.clone(), base: server.base.clone(), mode: "helper" }
     }
-    if a.net.folder.loaded { a.net.pending = false }
-    else { request_page(mut a.net,0) }
+    a.net.name = server.name.clone()
+    if a.net.pending || !a.net.folder.loaded {
+        let start = a.net.offset
+        request_page(mut a.net,start)
+    }
     folder_focus(mut a)
 }
 

@@ -93,8 +93,11 @@ function primitives(screen,ui,send) {
       body.scrollTop+=direction*Math.floor(body.clientHeight*0.8);
     },
     render(css,html,key,back) {
+      const details='[data-panel="details"] section';
+      const top=ui.querySelector(details)?.scrollTop;
       screen.className=css;
       ui.innerHTML=html;
+      if (top) ui.querySelector(details)?.scrollTo(0,top);
       fit(ui.querySelector('.feature h1,.viewerinfo h1'));
       if (media instanceof HTMLImageElement) ui.querySelector('.viewpicture')?.append(media);
       focus(key);

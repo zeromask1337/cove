@@ -427,7 +427,7 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
             let panel = a.viewer.tv.panel.clone()
             if scan { media_command(mut a,id,repeated) }
             else { video_move(mut a,dir,repeated) }
-            if panel == a.viewer.tv.panel && preview == (a.viewer.tv.preview >= 0) {
+            if (!scan || preview) && panel == a.viewer.tv.panel && preview == (a.viewer.tv.preview >= 0) {
                 Browser.tools(true)
                 Browser.focus(a.focus)
                 if preview { progress(a.viewer) }

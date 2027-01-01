@@ -26,7 +26,7 @@ fn side_panel(mut rows: Vec<Vec<str>>, v: Viewer, autoplay: bool) -> str needs {
         _ => "Video details"
     }
     rows.push(row(["panel-back"]))
-    let out = "<aside class='panel'><div>${button("panel-back",icon("left"),"disc","Back")}<h2>$title</h2></div><section>"
+    let out = "<aside class='panel' data-panel='$name'><div>${button("panel-back",icon("left"),"disc","Back")}<h2>$title</h2></div><section>"
     let speed = Browser.media("speed")
     let cc = Browser.media("captionIndex")
     let audio = Browser.media("audioIndex")
