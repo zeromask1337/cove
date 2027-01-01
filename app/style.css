@@ -85,13 +85,17 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .source strong{font-weight:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tv .source svg:last-child{width:1.55vw;color:var(--accent)}
 #tv svg.coast{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#tv .chooser{position:absolute;inset:0 auto 0 7vw;width:52vw;display:flex;flex-direction:column;justify-content:center;gap:1.42vw}
+#tv .chooser{position:absolute;padding-top:3vw;inset:0 auto 0 7vw;width:52vw;display:flex;flex-direction:column;justify-content:center;gap:1.42vw}
 #tv .chooser .brand{position:absolute;top:4.6vw;display:flex;align-items:center}
 #tv .chooser h1{font:normal 5.2vw/1.1 Georgia,serif;letter-spacing:-.23vw;color:#fff7ec}
 #tv .chooser h1+p{font-size:1.74vw;margin-bottom:1.7vw}
 #tv .choice{width:43vw;padding:1.65vw 1.8vw;background:#23262aee;border:.1vw solid #ffffff20;gap:1.7vw;text-align:left;border-radius:1vw}
 #tv .choice>svg:first-child{color:var(--accent);height:2.5vw;width:2.5vw}
-#tv .choice span{flex:1}
+#tv .choice span{flex:1;min-width:0}
+#tv .discovery{display:grid;grid-template-columns:100%;gap:.76vw}
+#tv .discovery .choice{padding:.86vw 1.5vw}
+#tv .discovery strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tv .chooser .discovery~.actions{margin-top:0}
 #tv .choice strong{font-size:1.88vw;font-weight:580}
 #tv .choice small{display:block;color:var(--soft);font-size:1.38vw;font-weight:400;margin-top:.36vw}
 #tv .choice em{font-size:1.22vw;font-style:normal;color:var(--accent)}

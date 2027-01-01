@@ -185,7 +185,8 @@ async function browser(bind) {
   });
   window.addEventListener('popstate',()=>{ if (!history.state?.cove) send('back'); });
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) send('hidden'); });
-  send('start',document.querySelector('meta[name=cove-control]')?.content || '');
+  send('start',document.querySelector('meta[name=cove-control]')?.content || '',
+    document.querySelector('meta[name=cove-discovery]') ? 1 : 0);
 }
 
 module.exports={browser,primitives,options,address,readText};

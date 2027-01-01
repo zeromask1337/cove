@@ -167,6 +167,9 @@ fn picker_ui(mut a: App) -> str {
         else if desc { out.push("<p>Enter the UPnP location from your media server’s device details.</p>") }
         else { out.push("<p>Use the full controlURL from the server’s ContentDirectory service.</p>") }
         out.push("<div class='actions'>${btn("connect","${icon("network")}Connect","primary")}${btn("mode",mode,"ghost")}${btn("cancel","Back","ghost")}</div>")
+    } else if a.discovery.state != "" {
+        out.push("<h1>Choose a source</h1>")
+        out.push(discovery_ui(mut a))
     } else {
         out.push("<h1>Choose a source</h1><p>Browse videos and photos on your home network.</p>")
         a.rows.push(row(["network"]))
@@ -177,11 +180,11 @@ fn picker_ui(mut a: App) -> str {
         }
         let key = if helper { "manual" } else { "network" }
         out.push(choice(key,"network","Connect manually","Enter a DLNA server address",false))
-        if a.network {
-            a.rows.push(row(["cancel"]))
-            let label = if a.net.folder.loaded { "Back to library" } else { "Back" }
-            out.push("<div class='actions'>${btn("cancel","${icon("back")}$label","ghost")}</div>")
-        }
+    }
+    if a.network && a.picker == "choose" {
+        a.rows.push(row(["cancel"]))
+        let label = if a.net.folder.loaded { "Back to library" } else { "Back" }
+        out.push("<div class='actions'>${btn("cancel","${icon("back")}$label","ghost")}</div>")
     }
     "$out</section>"
 }

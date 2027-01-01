@@ -60,7 +60,8 @@ async function run(){
     await checkFocus(js,id);
   }
   async function shot(id) {
-    await wait(120);
+    await js("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+    await wait(160);
     const overflow=await js(`[...document.querySelectorAll('button,input,h1')].filter(el=>{
       const r=el.getBoundingClientRect();
       return r.x<24 || r.y<24 || r.right>1896 || r.bottom>1056 || el.scrollWidth>el.clientWidth+3;
@@ -113,6 +114,29 @@ async function run(){
   await win.loadURL(direct);
   assert.ok(await js('navigator.userAgent.includes("Chrome/87.") && typeof require==="undefined"'));
   assert.deepEqual(await js('[innerWidth,innerHeight]'),[1920,1080]);
+  await check('network');
+  await until('document.querySelector(".discovery")?.innerText.includes("No servers found")');
+  await key('ArrowRight','Enter');
+  await until('!!document.querySelector(".discovery [role=alert]")');
+  await click('refresh');
+  await check('server-0');
+  assert.match(await text('.choice strong'),/^<clip> & Long name/);
+  assert.equal(await js('!!document.querySelector("clip")'),false);
+  assert.equal(await js('getComputedStyle(document.activeElement).outlineStyle'),'none');
+  assert.equal(await js('getComputedStyle(document.activeElement).boxShadow'),'none');
+  await shot('discovery');
+  await key('ArrowDown','ArrowDown','ArrowDown','ArrowRight','ArrowRight','Enter');
+  await check('server-3');
+  assert.equal(await text('.choice strong'),'Keenetic & TV');
+  await key('Enter');
+  await check('row-1');
+  assert.match(await text('.directory-path strong'),/Keenetic & TV/);
+  await click('source');
+  await check('server-3');
+  await shot('current');
+  await key('Back','Back');
+  await check('server-3');
+  await key('ArrowDown');
   await check('network');
   await shot('sources');
   await key('Enter');

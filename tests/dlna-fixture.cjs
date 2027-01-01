@@ -68,7 +68,8 @@ function fixture() {
     }
     if(req.method==='GET' && path==='/device.xml') return send(200,
       `<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><URLBase>${base}/upnp/</URLBase>
-      <device><friendlyName>Keenetic &amp; TV</friendlyName><serviceList>
+      <device><deviceType>urn:schemas-upnp-org:device:MediaServer:2</deviceType>
+      <UDN>uuid:fixture</UDN><friendlyName>Keenetic &amp; TV</friendlyName><serviceList>
       <service><serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType></service>
       <service><serviceType>${service}2</serviceType><controlURL>ctl/ContentDir</controlURL></service>
       </serviceList></device></root>`);

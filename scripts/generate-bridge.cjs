@@ -71,7 +71,7 @@ ${bindings.join(',\n')}
     }
     const event=fn=>(name,data='',code=0)=>input(name,(p,n)=>input(data,(q,m)=>fn(handle,p,n,q,m,code)));
     return {dispatch:event(e.dispatch),keydown:event(e.keydown),
-      browse:(id,start)=>input(id,(p,n)=>e.browse(p,n,start))};
+      browse:(id,start,version=1)=>input(id,(p,n)=>e.browse(p,n,start,version))};
   }
 }
 if (typeof module!=='undefined' && module.exports) { wasm=new WebAssembly.Module(binary); module.exports=bind; return; }

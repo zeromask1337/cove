@@ -8,12 +8,22 @@ const {realpathSync} = require('node:fs');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {createTV} = require('../scripts/tv.cjs');
+const {describe} = require('../scripts/discovery.cjs');
 const {fixture,listen,rootFolder} = require('./dlna-fixture.cjs');
 
 test('Chromium 87 • direct DLNA and optional helper, nested navigation, video and photos',async t=>{
   const {server,requests,media}=fixture();
   const upstream=await listen(t,server);
-  const app=await listen(t,createTV({host:'127.0.0.1',peer:'127.0.0.1',control:null}));
+  let searches=0;
+  async function findServers(){
+    searches++;
+    if (searches===1) return [];
+    if (searches===2) throw Error('Simulated multicast error');
+    const device=await describe({url:upstream+'/device.xml',udn:'uuid:fixture'});
+    return ['<clip> & '+('Long name '.repeat(11)),'Bedroom','Kitchen'].map((name,i)=>
+      ({...device,name,control:upstream+'/unused/'+i})).concat(device);
+  }
+  const app=await listen(t,createTV({host:'127.0.0.1',peer:'127.0.0.1',control:null,findServers}));
   const helper=await listen(t,createTV({host:'127.0.0.1',peer:'127.0.0.1',control:upstream+'/ctl/ContentDir'}));
   const runtime=realpathSync(join(__dirname,'../.tools/desktop/Electron.app/Contents/MacOS/Electron'));
   const env={...process.env};
@@ -23,6 +33,7 @@ test('Chromium 87 • direct DLNA and optional helper, nested navigation, video 
   t.after(()=>{if(child.exitCode===null) child.kill();});
   const [code]=await once(child,'exit');
   assert.equal(code,0);
+  assert.equal(searches,3);
   assert.ok(requests.some(r=>r.path==='/ctl/ContentDir' && r.id==='trips'));
   assert.ok(requests.some(r=>r.path==='/upnp/ctl/ContentDir' && r.id==='trips'));
   assert.deepEqual(requests.filter(r=>r.id===rootFolder && r.path.startsWith('/upnp')).map(r=>r.start),[0,3,6,3]);

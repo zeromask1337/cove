@@ -1,0 +1,111 @@
+namespace cove
+
+struct Server {
+    id: str
+    name: str
+    host: str
+    base: str
+}
+struct Discovery {
+    state: str = ""
+    servers: Vec<Server> = Vec.new<Server>()
+    start: u64 = 0
+}
+
+const SERVER_PAGE: u64 = 3
+
+fn discover(mut a: App) needs { Browser } {
+    Browser.abort()
+    a.discovery = Discovery { state: "loading" }
+    a.focus = "network"
+    Browser.request("/discover","{}","application/json","","",131072,9500)
+}
+
+fn cancel_discovery(mut a: App) needs { Browser } {
+    if a.discovery.state == "loading" {
+        Browser.abort()
+        a.discovery.state = "ready"
+    }
+}
+
+fn discovered(mut a: App, status: i32, text: str) needs { Browser } {
+    a.discovery.state = "error"
+    if status != 200 { return }
+    let root = Browser.parse(text)
+    if field(root,"#") != "servers" { return }
+    let i: i32 = 0
+    while true {
+        let node = Browser.node(root,"server",i)
+        if node == 0 { break }
+        i += 1
+        let id = field(node,"id")
+        let name = field(node,"")
+        let host = field(node,"host")
+        let base = result(Browser.url(field(node,"base"),""))
+        if id != "" && name != "" && host != "" && base != "" {
+            a.discovery.servers.push(Server { id, name, host, base })
+        }
+    }
+    a.discovery.state = "done"
+    if a.discovery.servers.len() > 0 && a.focus == "network" { a.focus = "server-0" }
+}
+
+fn server_focus(a: App) -> str {
+    if a.net.server != "" {
+        for i in 0..a.discovery.servers.len() {
+            if a.discovery.servers[i].id == a.net.server { return "server-$i" }
+        }
+    }
+    "network"
+}
+
+fn open_server(mut a: App, key: str) needs { Browser } {
+    let i = (key.strip_prefix("server-") ?? "").parse_u64() ?? a.discovery.servers.len()
+    if i >= a.discovery.servers.len() { return }
+    let server = a.discovery.servers[i]
+    a.picker = ""
+    a.network = true
+    Browser.abort()
+    if a.net.server == server.id && a.net.folder.loaded {
+        a.net.pending = false
+    } else {
+        a.net = Network { server: server.id.clone(), name: server.name.clone(), base: server.base.clone(), mode: "helper" }
+        request_page(mut a.net,0)
+    }
+    folder_focus(mut a)
+}
+
+fn discovery_ui(mut a: App) -> str {
+    let d = a.discovery
+    let out = "<div class='discovery'>"
+    if d.state == "loading" {
+        out.push("<p role='status'>Looking for media servers on your home network…</p>")
+    } else if d.state == "error" {
+        out.push("<p role='alert'>Couldn’t search the network. Check the Mac helper and try again.</p>")
+    } else if d.servers.len() == 0 {
+        out.push("<p role='status'>No servers found. Turn on DLNA sharing, then refresh.</p>")
+    } else {
+        for i in d.start..d.servers.len() {
+            if i >= d.start+SERVER_PAGE { break }
+            let s = d.servers[i]
+            let key = "server-$i"
+            a.rows.push(row([key.clone()]))
+            out.push(choice(key,"network",escape(s.name),escape(s.host),a.network && s.id == a.net.server))
+        }
+    }
+    let actions = row(["network"])
+    out.push("</div><div class='actions'>${btn("network","Enter URL","ghost")}")
+    if d.state != "loading" {
+        actions.push("refresh")
+        out.push(btn("refresh","${icon("reset")}Refresh","ghost"))
+    }
+    if d.servers.len() > SERVER_PAGE {
+        actions.push("more-servers")
+        let page = d.start/SERVER_PAGE + 1
+        let pages = (d.servers.len()+SERVER_PAGE-1)/SERVER_PAGE
+        out.push(btn("more-servers","More servers · $page / $pages","ghost"))
+    }
+    a.rows.push(move actions)
+    out.push("</div>")
+    out
+}

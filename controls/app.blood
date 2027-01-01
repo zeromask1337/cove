@@ -25,6 +25,7 @@ fn back(mut a: App) needs { Browser } {
         a.focus = if a.helper == "" { "network" } else { "manual" }
     } else if a.picker != "" {
         if a.network {
+            cancel_discovery(mut a)
             a.picker = ""
             a.focus = "source"
         }
@@ -36,7 +37,7 @@ fn back(mut a: App) needs { Browser } {
             if a.net.trail.len() == 0 {
                 a.network = false
                 a.picker = "choose"
-                a.focus = "network"
+                a.focus = server_focus(a)
                 return
             }
             a.net.folder = a.net.trail.pop() ?? Folder {}
@@ -55,6 +56,21 @@ fn choose(mut a: App, id: str) needs { Browser } {
         a.focus = "address"
         return
     }
+    if id == "refresh" {
+        discover(mut a)
+        return
+    }
+    if id == "more-servers" {
+        a.discovery.start += SERVER_PAGE
+        if a.discovery.start >= a.discovery.servers.len() { a.discovery.start = 0 }
+        a.focus = "server-${a.discovery.start}"
+        return
+    }
+    if id.starts_with("server-") {
+        open_server(mut a,id)
+        return
+    }
+    cancel_discovery(mut a)
     if id == "mode" {
         a.mode = if a.mode == "description" { "control" } else { "description" }
         a.focus = "address"
@@ -174,7 +190,7 @@ fn activate(mut a: App, id: str) needs { Browser } {
         if a.viewer.quick { a.focus = "quick" }
     } else if id == "source" {
         a.picker = "choose"
-        a.focus = "network"
+        a.focus = server_focus(a)
     } else { folder_action(mut a,id) }
 }
 
@@ -255,6 +271,7 @@ fn reveal(a: App) needs { Browser } {
     }
 }
 fn draw(mut a: App) needs { Browser } {
+    if a.picker == "choose" && a.discovery.state == "ready" { discover(mut a) }
     a.rows.clear()
     let css = "cinema"
     let html = if viewing(a) {
@@ -280,6 +297,7 @@ fn draw(mut a: App) needs { Browser } {
 fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } {
     if name == "start" {
         a.helper = data.clone()
+        if code == 1 { a.discovery.state = "ready" }
     } else if name == "input" {
         a.address = data.clone()
         return false
@@ -298,6 +316,10 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         }
         activate(mut a,key)
     } else if name == "response" {
+        if a.discovery.state == "loading" {
+            discovered(mut a,code,data)
+            return true
+        }
         if !a.network || !a.net.pending { return false }
         let error = response(mut a.net,code,data)
         a.net.error = move error
