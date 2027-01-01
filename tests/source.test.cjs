@@ -20,7 +20,7 @@ test('Blood renders the demo shelves in order and resolves each local media file
       dispatch('click',index?'file-'+id:'open');
       const poster='media/'+id+'.webp';
       assert.deepEqual(mounted.slice(0,3),group==='videos'?['video','media/sunset.webm',poster]:['photo',poster,poster]);
-      dispatch('back');
+      dispatch('click','leave');
     }
   }
 });

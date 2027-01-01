@@ -10,7 +10,7 @@ Cinema opens in **Toshiba via Keenetic · Demo**. The [sample library](app/SOURC
 
 Use **Run Cinema** in T3 Code, double-click **Open Cove.command**, or run `npm start` for the offline lab. For direct network access, open [app/index.html](app/index.html) or the standalone export in an ordinary browser. There are no npm dependencies.
 
-Use the arrows and Return to select an item, or click it. Escape acts as Back. **After Hours** starts with a sample resume point at 0:08. Choose **Resume** or **Start over**. In the viewer, OK toggles playback or the slideshow. Left and Right change the photo or jump ten seconds, even while paused. Down opens the other controls, and Up returns to the quick controls. The heart adds or removes a favorite. Back releases the video and restores focus to the originating tile.
+Use the arrows and Return to select an item, or click it. Escape acts as Back. **After Hours** starts with a sample resume point at 0:08. Choose **Resume** or **Start over**. In the [video player](docs/tv-playback.md), OK toggles playback. Left and Right preview a seek. Press OK to confirm or Back to cancel. Down reaches the controls, then More videos. Back closes panels, hides controls and returns to the library. In the photo viewer, OK toggles the slideshow and Left or Right changes the photo.
 
 ## Try the Toshiba on the TV
 

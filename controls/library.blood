@@ -13,6 +13,7 @@ struct Item {
     count: i64 = -1
     at: i32 = 0
     duration: i32 = 0
+    subtitles: Vec<str> = Vec.new<str>()
     liked: bool = false
 }
 
@@ -87,6 +88,7 @@ struct App {
     list: Vec<Item> = Vec.new<Item>()
     index: u64 = 0
     viewer: Viewer = Viewer {}
+    autoplay: bool = true
 }
 
 fn find_id(items: Vec<Item>, id: str) -> i32 {

@@ -34,6 +34,31 @@ function options(body,mime,header,value) {
 function primitives(screen,ui,assets,send) {
   const mediaURL=src=>src.startsWith('media/') && assets[src.slice(6)] || src;
   let media, request, playId=0;
+  const subtitles=new Map();
+  function tracks(kind) {
+    if (kind==='audio') return Array.from(media.audioTracks||[]);
+    return Array.from(media.textTracks||[]).filter(t=>t.kind==='captions'||t.kind==='subtitles');
+  }
+  // Download only on selection. A separate CORS request keeps the video
+  // playable even when the server does not allow access to subtitle text.
+  async function loadSubtitle(el,entry) {
+    const controller=entry.request=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    try {
+      const response=await fetch(entry.src,{credentials:'omit',redirect:'error',signal:controller.signal});
+      if (!response.ok) throw Error();
+      const text=await readText(response);
+      if (el!==media || entry.request!==controller) return;
+      if (!/^WEBVTT(?:\s|$)/.test(text)) throw Error();
+      entry.node.src=entry.blob=URL.createObjectURL(new Blob([text],{type:'text/vtt'}));
+      entry.node.track.mode='showing';
+    } catch (_) {
+      if (el===media && entry.request===controller) {
+        entry.node.track.mode='disabled';
+        send('media','subtitle-error');
+      }
+    } finally { clearTimeout(timeout); if (entry.request===controller) entry.request=null; }
+  }
   const timers=new Map();
   const nodes=[null];
   const store=node=>node ? nodes.push(node)-1 : 0;
@@ -58,7 +83,9 @@ function primitives(screen,ui,assets,send) {
     for (const b of ui.querySelectorAll('[data-action]')) {
       b.classList.toggle('active',b.dataset.action===key);
     }
-    ui.querySelector('.active')?.focus({preventScroll:true});
+    const active=ui.querySelector('.active');
+    active?.focus({preventScroll:true});
+    if (active?.closest('.panel')) active.scrollIntoView({block:'nearest'});
   }
   return {
     focus,
@@ -74,7 +101,19 @@ function primitives(screen,ui,assets,send) {
     progress(elapsed,duration,fraction) {
       ui.querySelector('#elapsed').textContent=elapsed;
       ui.querySelector('#duration').textContent=duration;
+      const preview=ui.querySelector('#preview-time');
+      if (preview) preview.textContent=elapsed;
       ui.querySelector('.timebar i').style.width=fraction/10+'%';
+      const slider=ui.querySelector('.timeline');
+      slider.setAttribute?.('aria-valuenow',fraction/10);
+      slider.setAttribute?.('aria-valuetext',elapsed+' / '+duration);
+      const ranges=media.buffered;
+      let buffered=0;
+      for(let i=0;i<ranges?.length;i++) {
+        if (ranges.start(i)<=media.currentTime && ranges.end(i)>=media.currentTime)
+          buffered=ranges.end(i)/media.duration;
+      }
+      ui.querySelector('.timebar b').style.width=(buffered||0)*100+'%';
     },
     tools(show) { screen.classList.toggle('show-tools',!!show); },
     timer(name,ms) {
@@ -90,6 +129,11 @@ function primitives(screen,ui,assets,send) {
         if (el===media) send('media',name);
       });
       if (video) {
+        for (const list of [el.textTracks,el.audioTracks]) {
+          for (const event of ['addtrack','removetrack','change']) {
+            list?.addEventListener(event,()=>{ if (media===el) send('media','tracks'); });
+          }
+        }
         el.playsInline=true;
         el.preload='auto';
         if (poster) el.poster=mediaURL(poster);
@@ -105,6 +149,11 @@ function primitives(screen,ui,assets,send) {
       const el=media;
       media=null;
       ++playId;
+      for (const entry of subtitles.values()) {
+        entry.request?.abort();
+        if (entry.blob) URL.revokeObjectURL(entry.blob);
+      }
+      subtitles.clear();
       if (!el) return;
       if (el instanceof HTMLVideoElement) {
         el.pause();
@@ -120,7 +169,60 @@ function primitives(screen,ui,assets,send) {
       });
     },
     pause() { ++playId; media.pause(); },
+    subtitle(src) {
+      const el=media, node=document.createElement('track');
+      node.kind='subtitles';
+      node.label='WebVTT '+(subtitles.size+1);
+      const entry={node,src};
+      node.onerror=()=>{
+        if (media!==el) return;
+        URL.revokeObjectURL(entry.blob);
+        entry.blob=null;
+        if (node.track.mode==='showing') {
+          node.track.mode='disabled';
+          send('media','subtitle-error');
+        }
+      };
+      el.appendChild(node);
+      subtitles.set(node.track,entry);
+    },
+    track(kind,index) {
+      const t=tracks(kind)[index];
+      return t?.label || t?.language || 'Track '+(index+1);
+    },
+    setting(kind,value) {
+      try {
+        if (kind==='speed') {
+          media.playbackRate=value/100;
+          return media.playbackRate===value/100;
+        }
+        if (kind==='style') { media.dataset.style=value; return true; }
+        const list=tracks(kind);
+        if (kind==='audio') {
+          list[value].enabled=true;
+          if (!list[value].enabled) return false;
+          list.forEach((t,i)=>{ if (i!==value) t.enabled=false; });
+        } else {
+          const entry=subtitles.get(list[value-1]);
+          for (const other of subtitles.values()) {
+            if (other!==entry && other.request) {
+              other.request.abort();
+              other.request=null;
+            }
+          }
+          list.forEach((t,i)=>{ t.mode=i===value-1 && (!entry || entry.blob)?'showing':'disabled'; });
+          if (entry && !entry.request && !entry.blob) loadSubtitle(media,entry);
+        }
+        return true;
+      } catch (_) { return false; }
+    },
     media(key) {
+      if (key==='hidden') return !!document.hidden;
+      if (key==='speed') return Math.round(media.playbackRate*100);
+      if (key==='style') return Number(media.dataset.style)||0;
+      if (key==='audio' || key==='captions') return tracks(key).length;
+      if (key==='audioIndex') return tracks('audio').findIndex(t=>t.enabled);
+      if (key==='captionIndex') return tracks('captions').findIndex(t=>t.mode==='showing');
       if (key==='error') return media.error?.code || 0;
       if (key==='poster') return !!media.poster;
       if (key==='seekable') return media.seekable.length;
@@ -177,15 +279,49 @@ async function browser(bind,assets) {
   const api=await bind(primitives(screen,ui,assets,(...args)=>api.dispatch(...args)));
   const send=api.dispatch;
   const action=e=>e.target.closest?.('[data-action]')?.dataset.action || '';
-  screen.addEventListener('pointermove',()=>send('pointermove'));
+  // Chromium 87 drops pointer capture when the original control is
+  // replaced during a pause redraw. Track the drag on the window.
+  let drag;
+  function position(e,phase) {
+    const ratio=(e.clientX-drag.left)/drag.width;
+    send('scrub',phase,Math.round(Math.max(0,Math.min(1,ratio))*1000000));
+  }
+  screen.addEventListener('pointerdown',e=>{
+    const bar=e.target.closest('.timeline');
+    if (!bar || e.button!==0 || drag) return;
+    e.preventDefault();
+    const {left,width}=bar.getBoundingClientRect();
+    drag={left,width,id:e.pointerId};
+    position(e,'preview');
+  });
+  window.addEventListener('pointermove',e=>{
+    if (!drag) send('pointermove');
+    else if (e.pointerId===drag.id) position(e,'preview');
+  });
+  for (const type of ['pointerup','pointercancel']) {
+    window.addEventListener(type,e=>{
+      if (!drag || drag.id!==e.pointerId) return;
+      position(e,type==='pointerup'?'commit':'cancel');
+      drag=null;
+    });
+  }
+  window.addEventListener('blur',()=>{
+    if (drag) send('scrub','cancel');
+    drag=null;
+  });
   screen.addEventListener('input',e=>send('input',e.target.value));
   screen.addEventListener('error',e=>{ if (e.target.closest?.('.network-art')) e.target.remove(); },true);
-  screen.addEventListener('click',e=>{ const id=action(e); if (id) send('click',id); });
+  screen.addEventListener('click',e=>{
+    const id=action(e);
+    if (id) send('click',id);
+    else if (e.target instanceof HTMLVideoElement) send('surface');
+  });
   document.addEventListener('keydown',e=>{
+    if (drag && (['Escape','Backspace','GoBack','Enter'].includes(e.key) || e.keyCode===461)) drag=null;
     if (!e.metaKey && !e.altKey && !e.ctrlKey && api.keydown(e.key,action(e),e.keyCode+(e.repeat?65536:0))) e.preventDefault();
   });
   window.addEventListener('popstate',()=>{ if (!history.state?.cove) send('back'); });
-  document.addEventListener('visibilitychange',()=>{ if (document.hidden) send('hidden'); });
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) { drag=null; send('hidden'); } });
   send('start',document.querySelector('meta[name=cove-control]')?.content || '');
 }
 

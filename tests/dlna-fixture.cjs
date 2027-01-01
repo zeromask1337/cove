@@ -66,6 +66,10 @@ function fixture() {
       res.setHeader('Access-Control-Allow-Headers','soapaction,content-type');
       if(req.method==='OPTIONS') return send(204,'');
     }
+    if(req.method==='GET' && path==='/captions.vtt'){
+      res.setHeader('Access-Control-Allow-Origin','*');
+      return send(200,'WEBVTT\n\n00:00:00.000 --> 00:00:35.000\nWaves on the shore\n','text/vtt');
+    }
     if(req.method==='GET' && path==='/device.xml') return send(200,
       `<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><URLBase>${base}/upnp/</URLBase>
       <device><friendlyName>Keenetic &amp; TV</friendlyName><serviceList>
