@@ -308,7 +308,10 @@ fn draw(mut a: App) needs { Browser } {
     let html = if viewing(a) {
         css.push(" viewer")
         if a.viewer.error != "" { a.focus = "retry" }
-        if a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" { css.push(" sliding") }
+        if a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" {
+            css.push(" sliding")
+            if a.focus != "quick" { css.push(" show-tools") }
+        }
         viewer_ui(mut a.rows,a.viewer)
     } else if a.picker != "" { picker_ui(mut a) }
     else if a.network {
@@ -333,7 +336,8 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         a.address = data.clone()
         return false
     } else if name == "hide" {
-        Browser.tools(false)
+        // Never hide a secondary action that OK would still activate.
+        if a.focus == "quick" { Browser.tools(false) }
         return false
     } else if name == "pointermove" || name == "focus" || (name == "click" && data == "address") {
         if data != "" && data != a.focus && valid(a,data) {

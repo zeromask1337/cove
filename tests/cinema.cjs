@@ -211,9 +211,14 @@ module.exports = async ({win,evaluate,data}) => {
   assert.equal(await displayed('.hero h1'),'Pine forest');
   await key('Enter','Enter');
   const title=await displayed('.viewerinfo h1');
+  await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
+  await evaluate('document.querySelector("[data-action=leave]").focus()');
+  await check('leave');
   await wait(4350);
   assert.notEqual(await displayed('.viewerinfo h1'),title);
-  await key('Enter','Back','Back');
+  await check('leave');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".transport")).opacity'),'1');
+  await key('ArrowUp','Enter','Back','Back');
   await check('open');
   assert.equal(await displayed('.hero h1'),'After Hours');
   assert.equal(await evaluate('document.querySelector("#tv").className'),'cinema');
