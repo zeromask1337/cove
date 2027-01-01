@@ -134,6 +134,11 @@ async function run(){
     const before=await js(video+'.currentTime');
     const {x,y,width}=await js('document.querySelector(".timeline").getBoundingClientRect().toJSON()');
     await mouse('mousePressed',x+width/4,y+12,1);
+    await js('history.back()');
+    await until('!document.querySelector("[data-action=confirm-seek]")');
+    await mouse('mouseReleased',x+width/4,y+12);
+    assert.equal(await js(video+'.currentTime'),before);
+    await mouse('mousePressed',x+width/4,y+12,1);
     await mouse('mouseMoved',x+width/2,y+12,1);
     await until('!!document.querySelector("[data-action=confirm-seek]")');
     assert.equal(await js(video+'.currentTime'),before);
@@ -155,7 +160,7 @@ async function run(){
     await shot('settings');
     await key('Enter');
     await check('rate-100');
-    await key('ArrowDown','Enter');
+    await key('ArrowDown',' ');
     assert.equal(await js(video+'.playbackRate'),1.25);
     await key('Back','ArrowDown','Enter');
     await check('cc-0');
@@ -201,7 +206,10 @@ async function run(){
     await end();
     await check('next');
     await shot('up-next');
-    await key('ArrowLeft','Enter');
+    const cancel=await js('document.querySelector("[data-action=cancel-next]").getBoundingClientRect().toJSON()');
+    await mouse('mousePressed',cancel.x+25,cancel.y+25,1);
+    await wait(1100); // Keep Cancel pressed across a countdown tick.
+    await mouse('mouseReleased',cancel.x+25,cancel.y+25);
     await check('quick');
     await click('settings');
     await click('autoplay');

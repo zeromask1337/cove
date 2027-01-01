@@ -6,10 +6,10 @@ Cove follows the [YouTube TV watch page layout](https://support.google.com/youtu
 
 | Goal | How |
 | --- | --- |
-| Pause, play or replay | Press OK on the timeline or with controls hidden. Click the video, use Play/Pause or press Space. |
+| Pause, play or replay | Press OK on the timeline or with controls hidden. Click the video or use Play/Pause. Space activates the focused control like OK. |
 | Show or hide controls | Move the pointer or press Up to reveal them. Back hides them. During playback they disappear after four idle seconds, including when a transport button is focused. Pausing, previewing a seek or opening a panel keeps them visible. |
 | Seek | On the timeline, press Left or Right to preview a ten-second step. Holding accelerates through 30- and 60-second steps on remotes that generate key repeats. OK commits, Back cancels. Both preserve the previous play or pause state. The ±10 buttons start the same preview. Click or drag the timeline to preview and release to commit. |
-| Navigate | Down from the timeline focuses Play/Pause. Left and Right move between actions. Down again reaches More videos when there are other files. Up returns through the rows. Press OK to select. In a panel use Up/Down, then OK. Back or Left returns one level. |
+| Navigate | Down from the timeline focuses Play/Pause. Left and Right move between actions. Down again reaches More videos when there are other files. Up returns through the rows. Press OK to select. In a panel use Up/Down, then OK. Up/Down scroll long video details. Back or Left returns one level. |
 | Leave | Back cancels a preview or countdown, closes a panel, hides controls, then leaves from full-screen playback. The return arrow and Stop leave directly. Cove saves the current file’s resume time and restores its folder selection. |
 | Change videos | Previous, Next and More videos play another video from the current page, skipping folders and photos. The sequence stops at the last video. Each file has its own resume position. Photos keep their previous controls and wrapping slideshow. |
 

@@ -37,7 +37,8 @@ fn side_panel(mut rows: Vec<Vec<str>>, v: Viewer, autoplay: bool) -> str needs {
             out.push(option_row(mut rows,"captions","Captions",label))
         }
         if Browser.media("audio") > 1 {
-            out.push(option_row(mut rows,"audio","Audio track",result(Browser.track("audio",audio))))
+            let label = if audio < 0 { "None" } else { result(Browser.track("audio",audio)) }
+            out.push(option_row(mut rows,"audio","Audio track",label))
         }
         out.push(option_row(mut rows,"repeat","Repeat video",onoff(v.tv.loop_one)))
         out.push(option_row(mut rows,"autoplay","Autoplay next",onoff(autoplay)))
@@ -86,7 +87,7 @@ fn watch_ui(mut rows: Vec<Vec<str>>, v: Viewer, autoplay: bool) -> str needs { B
         let next = v.sequence[v.index+1]
         let buttons = btn("cancel-next","Cancel","pill")
         buttons.push(btn("next","${icon("play")}Play now","pill"))
-        return "<section class='upnext'><div class='kicker'>Up next in ${v.tv.countdown}</div><h1 dir='auto'>${escape(next.title)}</h1><div class='actions'>$buttons</div></section>"
+        return "<section class='upnext'><div class='kicker'>Up next in <span>${v.tv.countdown}</span></div><h1 dir='auto'>${escape(next.title)}</h1><div class='actions'>$buttons</div></section>"
     }
 
     let t = current(v)

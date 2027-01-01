@@ -98,6 +98,21 @@ test('resume waits for seek ranges and respects a pause during loading',async()=
   assert.match(ui.innerHTML,/Resume 0:18/);
 });
 
+test('a seek during loading resumes only if the decoded video continues past the target',async()=>{
+  for (const duration of [35.5,36,36.5]) {
+    const {video,click}=await create();
+    click('open');
+    // From 8s, three steps reach the advertised end of 36s.
+    for (let i=0;i<3;i++) { click('jumpforward'); click('confirm-seek'); }
+    video.duration=duration;
+    video.seekable={length:1,start:()=>0,end:()=>duration};
+    video.readyState=3;
+    video.send('canplay');
+    assert.equal(video.currentTime,Math.min(36,duration));
+    assert.equal(video.paused,duration<=36);
+  }
+});
+
 test('a stream without seeking keeps the timestamp and permits a fresh start',async()=>{
   const {video,ui,click,restarted}=await create();
   click('open');
