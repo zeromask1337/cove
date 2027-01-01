@@ -65,8 +65,8 @@ fn header(mut rows: Vec<Vec<str>>, group: str, network: bool) -> str {
     keys.push("source")
     rows.push(move keys)
     let glyph = if network { "network" } else { "drive" }
-    let detail = if network { "DLNA" } else { "Demo" }
-    let source = button("source","${icon(glyph)}Toshiba<span>via Keenetic · $detail</span>${icon("down")}","source","Change source")
+    let detail = if network { "Media server<span>DLNA</span>" } else { "Toshiba<span>via Keenetic · Demo</span>" }
+    let source = button("source","${icon(glyph)}$detail${icon("down")}","source","Change source")
     "$out</nav><div class='spacer'></div>$source</header>"
 }
 fn specs(values: [str]) -> str {
@@ -206,12 +206,17 @@ fn picker_ui(mut a: App) -> str {
         let label = if desc { "Device description URL" } else { "ContentDirectory control URL · version 1" }
         let path = if desc { "rootDesc.xml" } else { "ctl/ContentDir" }
         let mode = if desc { "Use control URL" } else { "Use description URL" }
-        out.push("Toshiba via Keenetic</div><h1>Connect to DLNA</h1><label for='server'>$label</label>")
+        out.push("Home network</div><h1>Connect to DLNA</h1><label for='server'>$label</label>")
         out.push("<input id='server' data-action='address' type='url' autocomplete='off' spellcheck='false' placeholder='http://server:port/$path' value='${escape(a.address)}'>")
         if a.invalid { out.push("<p role='alert'>Enter a full HTTP or HTTPS address without a password or fragment.</p>") }
         else if desc { out.push("<p>Use the media server’s UPnP location. No login is needed.</p>") }
         else { out.push("<p>Use the full controlURL from the server’s ContentDirectory service.</p>") }
         out.push("<div class='actions'>${btn("connect","${icon("network")}Connect","primary")}${btn("mode",mode,"ghost")}${btn("cancel","Back","ghost")}")
+    } else if a.discovery.state != "" {
+        out.push("Home network</div><h1>Choose a media server</h1>")
+        out.push(discovery_ui(mut a))
+        a.rows.push(row(["demo","cancel"]))
+        out.push("</div><div class='actions'>${btn("demo","Offline demo","ghost")}${btn("cancel","Back","ghost")}")
     } else {
         a.rows.push(row(["network"]))
         a.rows.push(row(["demo"]))

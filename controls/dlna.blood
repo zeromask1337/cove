@@ -20,21 +20,22 @@ fn soap(id: str, offset: i64, service: str) -> str {
     xml
 }
 
-// The optional loopback helper uses exactly the same request builder.
+// The TV helper uses exactly the same request builder.
 @export("browse")
-pub fn browse(raw: [u8], offset: u32) needs { Browser } {
+pub fn browse(raw: [u8], offset: u32, version: u32) needs { Browser } {
     let id = std.text.from_utf8_lossy(raw)
     if id != "" && id.len() <= 16384 {
-        Browser.request("",soap(id,offset.to_i64(),"${SERVICE}1"),"text/xml; charset=\"utf-8\"","SOAPAction","\"${SERVICE}1#Browse\"",LIMIT,10000)
+        let service = "$SERVICE$version"
+        Browser.request("",soap(id,offset.to_i64(),service),"text/xml; charset=\"utf-8\"","SOAPAction","\"${service}#Browse\"",LIMIT,10000)
     }
 }
 
 fn send(n: Network) needs { Browser } {
     let id = n.folder.id
-    if n.control == "" {
+    if n.control == "" && n.server == "" {
         Browser.request(n.url,"","","","",LIMIT,12500)
     } else if n.mode == "helper" {
-        let json = "{\"objectId\":${std.json.encode(id)},\"start\":${n.offset}}"
+        let json = "{\"objectId\":${std.json.encode(id)},\"start\":${n.offset},\"server\":${std.json.encode(n.server)}}"
         Browser.request("/browse",json,"application/json","","",LIMIT,12500)
     } else {
         Browser.request(n.control,soap(id,n.offset,n.service),"text/xml; charset=\"utf-8\"","SOAPAction","\"${n.service}#Browse\"",LIMIT,12500)
@@ -248,7 +249,7 @@ fn response(mut n: Network, status: i32, text: str) -> str needs { Browser } {
     }
     if status < 200 || status >= 300 { return "The media server returned HTTP $status. Check the address and retry." }
     if root == 0 { return INVALID_XML }
-    if n.control == "" { device(mut n,root) } else { page(mut n,root) }
+    if n.control == "" && n.server == "" { device(mut n,root) } else { page(mut n,root) }
 }
 
 test "SOAP escaping, clocks and server sized pages" {

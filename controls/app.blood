@@ -40,6 +40,7 @@ fn back(mut a: App) needs { Browser } {
         a.picker = "choose"
         a.focus = "network"
     } else if a.picker != "" {
+        cancel_discovery(mut a)
         a.picker = ""
         a.focus = "source"
     } else if a.network {
@@ -75,6 +76,21 @@ fn choose(mut a: App, id: str) needs { Browser } {
         a.focus = "address"
         return
     }
+    if id == "refresh" {
+        discover(mut a)
+        return
+    }
+    if id == "more-servers" {
+        a.discovery.start += SERVER_PAGE
+        if a.discovery.start >= a.discovery.servers.len() { a.discovery.start = 0 }
+        a.focus = "server-${a.discovery.start}"
+        return
+    }
+    if id.starts_with("server-") {
+        open_server(mut a,id)
+        return
+    }
+    cancel_discovery(mut a)
     if id == "demo" {
         Browser.abort()
         a.network = false
@@ -300,6 +316,7 @@ fn reveal(a: App) needs { Browser } {
     }
 }
 fn draw(mut a: App) needs { Browser } {
+    if a.picker == "choose" && a.discovery.state == "ready" { discover(mut a) }
     a.rows.clear()
     let css = "cinema"
     let html = if viewing(a) {
@@ -325,6 +342,10 @@ fn draw(mut a: App) needs { Browser } {
 fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } {
     if name == "start" {
         a.helper = data.clone()
+        if code == 1 {
+            a.discovery.state = "ready"
+            a.picker = "choose"
+        }
         refresh_list(mut a)
     } else if name == "input" {
         a.address = data.clone()
@@ -344,6 +365,10 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         }
         activate(mut a,key)
     } else if name == "response" {
+        if a.discovery.state == "loading" {
+            discovered(mut a,code,data)
+            return true
+        }
         if !a.network || !a.net.pending { return false }
         let error = response(mut a.net,code,data)
         a.net.error = move error

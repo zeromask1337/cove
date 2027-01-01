@@ -54,6 +54,7 @@ struct Folder {
 }
 
 struct Network {
+    server: str = ""
     url: str = ""
     mode: str = ""
     base: str = ""
@@ -81,6 +82,7 @@ struct App {
     address: str = ""
     mode: str = "description"
     helper: str = ""
+    discovery: Discovery = Discovery {}
     invalid: bool = false
     focus: str = "open"
     rows: Vec<Vec<str>> = Vec.new<Vec<str>>()
