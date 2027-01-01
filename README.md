@@ -35,14 +35,34 @@ The network path has been tested with a loopback fixture in Chromium 87. The act
 
 | Command | Purpose |
 |---|---|
-| `npm run setup` | Install the pinned Blood and desktop tools locally on Apple Silicon macOS with Rosetta and Node 20+. |
+| `npm run setup` | Install pinned Blood on Linux x64 or Apple Silicon macOS. The Mac setup also installs the desktop runtime and requires Rosetta. |
 | `npm run build` | Check and test the Blood app, compile it to WebAssembly, generate the browser bridge and export `dist/Cove.html`. |
 | `npm run export` | Rebuild just the standalone HTML using the checked-in bridge and embedded WebAssembly. |
-| `npm test` | Run unit checks, the offline chooser and the isolated DLNA playback suite in Chromium 87. |
+| `npm run test:unit` | Run Node tests against the current player bridge and lab module, including loopback DLNA fixtures. |
+| `npm test` | On macOS, run unit checks, the offline chooser and the isolated DLNA playback suite in Chromium 87. |
 | `npm run test:network` | Exercise both TV launch modes with a loopback DLNA fixture, [test-only media](tests/media/) and the pinned desktop runtime. |
 | `npm run lab` | Open the separate benchmark and calibration dashboard. |
 | `npm run lab:build` | Rebuild the benchmark module. |
 | `npm run lab:test` | Check both TV profiles and the benchmark interface. |
+
+### Continuous integration
+
+[Cove CI](.github/workflows/ci.yml) runs on pull requests and pushes to `master`. It tests the checked-in player and lab, checks and tests both Blood packages, rebuilds their WebAssembly, exports `dist/Cove.html` and repeats the Node tests. The Linux and Mac toolchains can emit different bytes, so CI tests both builds for behavior. The Chromium 87 desktop and playback checks still require `npm test` on a Mac.
+
+GitHub Actions must be enabled. [Blacksmith requires a GitHub organization](https://docs.blacksmith.sh/introduction/quickstart). Personal repositories and organizations without the opt-in use GitHub-hosted `ubuntu-24.04`. To use [Blacksmith’s Ubuntu 24.04 x64 runner](https://docs.blacksmith.sh/blacksmith-runners/overview), grant its GitHub App access to this repository through [Blacksmith](https://app.blacksmith.sh), then set the Actions repository variable `BLACKSMITH_ENABLED` to `true` under **Settings → Secrets and variables → Actions → Variables**. No repository secrets are needed. If a job stays queued for `blacksmith-2vcpu-ubuntu-2404`, check app access or remove the variable and start a new run.
+
+To reproduce CI, use a fresh checkout on Ubuntu 24.04 x64 with Node 24 and npm. The builds overwrite `app/bridge.js` and `lab/engine.wasm`.
+
+```sh
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends ca-certificates curl perl clang lld libxml2-utils ffmpeg
+npm run setup
+npm run test:unit
+npm run build
+test -s dist/Cove.html
+npm run lab:build
+npm run test:unit
+```
 
 ### Where to make changes
 
