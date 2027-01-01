@@ -126,6 +126,10 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .entry.selected{background:#43302b}
 #tv .entry.selected:before{content:"";width:.52vw;height:.52vw;border-radius:50%;background:var(--accent);position:absolute;left:.4vw}
 #tv .entry svg{color:var(--accent)}
+#tv .preview,#tv .folder-icon{width:6.25vw;height:3.52vw;display:grid;place-items:center;flex:none}
+#tv .preview{position:relative;overflow:hidden;border-radius:.42vw;background:#0002}
+#tv .preview img{position:absolute;inset:0}
+#tv .folder-icon svg{width:2.45vw;height:2.45vw}
 #tv .entry strong{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:510;font-size:1.56vw}
 #tv .entry span{color:var(--soft);font-size:1.26vw;font-variant-numeric:tabular-nums}
 #tv .pages{position:absolute;right:4.25vw;bottom:3.1vw;display:flex;gap:1.25vw}

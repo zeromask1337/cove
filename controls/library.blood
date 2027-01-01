@@ -6,6 +6,7 @@ struct Item {
     kind: str = ""
     src: str = ""
     poster: str = ""
+    revision: str = ""
     quality: str = ""
     description: str = ""
     count: i64 = -1

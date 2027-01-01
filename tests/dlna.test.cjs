@@ -30,7 +30,7 @@ test('only bounded BrowseDirectChildren requests can be constructed',async()=>{
   await assert.rejects(readText(new Response('x'.repeat(2*1024*1024+1))),/too much data/);
 });
 
-test('the helper serves one peer and a fixed upstream, rejects unsolicited writes and never relays media',async t=>{
+test('the helper serves one peer and a fixed upstream, rejects unsolicited writes and has no arbitrary media route',async t=>{
   const {server,requests,actions}=fixture();
   const upstream=await listen(t,server);
   const control=upstream+'/ctl/ContentDir';

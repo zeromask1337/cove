@@ -7,6 +7,7 @@ const {discover,privateLAN} = require('./discovery.cjs');
 const {isIPv4} = require('node:net');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
+const {previewSource} = require('./preview-source.cjs');
 const {pack} = require('./pack.cjs');
 const {address,options,readText} = require('./browser-host.cjs');
 const bind = require('../app/bridge.js');
@@ -40,6 +41,7 @@ function createTV({host,peer,control,findServers=discover}) {
   // Keep opaque IDs stable across missed replies for this helper session.
   // Only the latest successful search authorizes requests.
   const session=randomBytes(32);
+  const previews=previewSource();
   let pending, servers=new Map();
   async function refresh() {
     const list=await findServers(host);
@@ -65,7 +67,7 @@ function createTV({host,peer,control,findServers=discover}) {
     if (req.socket.remoteAddress!==peer || req.headers.host!==origin) return reply(403);
     if (req.method==='GET' && req.url==='/') return reply(200,html,'text/html');
     const discovery=!url && req.url==='/discover';
-    if (req.method!=='POST' || (!discovery && req.url!=='/browse')) return reply(404);
+    if (req.method!=='POST' || (!discovery && req.url!=='/browse' && req.url!=='/preview')) return reply(404);
     if (req.headers.origin!=='http://'+origin || req.headers['content-type']!=='application/json') {
       return reply(403);
     }
@@ -89,6 +91,17 @@ function createTV({host,peer,control,findServers=discover}) {
     }
     const device=url ? {control:url,version:1} : servers.get(payload.server);
     if (!device) return reply(404,'server-unlisted');
+    const source=url ? '' : payload.server;
+    if (req.url==='/preview') {
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),4000);
+      res.on('close',()=>controller.abort());
+      try {
+        const blob=await previews.read(payload.token,source,controller.signal);
+        return reply(200,Buffer.from(await blob.arrayBuffer()),blob.type);
+      } catch { if (!res.destroyed) reply(404); return; }
+      finally { clearTimeout(timeout); }
+    }
     let options;
     try { options=browse(payload.objectId,payload.start,device.version); }
     catch { return reply(400); }
@@ -98,6 +111,12 @@ function createTV({host,peer,control,findServers=discover}) {
     try {
       const result = await fetch(device.control,{...options,redirect:'error',signal:controller.signal});
       const text = result.body ? await readText(result) : '';
+      if (result.ok && text.includes('protocolInfo')) {
+        try {
+          const pairs=await previews.register(text,device.base||url,source);
+          res.setHeader('X-Cove-Previews',pairs);
+        } catch { /* Optional metadata must never prevent browsing. */ }
+      }
       // Keep SOAP faults (including HTTP 500) available to the player. Serve
       // XML as text so the browser only interprets it inside the DLNA parser.
       reply(result.status,text);

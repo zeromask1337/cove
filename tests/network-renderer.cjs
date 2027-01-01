@@ -97,6 +97,32 @@ async function run(){
     await key('ArrowUp');
     assert.equal(await js('!!document.querySelector("clip")'),false);
   }
+  async function previews(viaHelper) {
+    const row=i=>'document.querySelector("[data-action=row-'+i+'] .preview img")';
+    const hero='document.querySelector(".network-art img")';
+    await until(row(0)+'?.naturalWidth===640 && '+row(1)+'?.naturalWidth>0 && '+row(3)+'?.naturalWidth>0');
+    const frame=await js(row(0)+'.src');
+    assert.match(frame,/^blob:/);
+    assert.equal(await js(hero+'.src'),frame);
+    assert.notEqual(await js(row(3)+'.src'),frame);
+    assert.equal(await js(row(2)),null); // No original until selection settles.
+    assert.equal(await js(row(5)),null);
+    await shot('previews');
+    await key('ArrowDown','ArrowDown');
+    await until(row(2)+'?.naturalWidth>0');
+    assert.ok(await js(row(2)+'.naturalWidth<=640 && '+row(2)+'.naturalHeight<=480'));
+    assert.equal(await js(hero+'.src'),await js(row(2)+'.src'));
+    await key('ArrowUp','ArrowUp');
+    assert.equal(await js(hero+'.src'),frame);
+    await click('nav-videos');
+    assert.equal(await js(row(0)+'.src'),frame);
+    await click('nav-folders');
+    await check('row-0');
+    assert.equal(await js(hero+'.src'),frame);
+    if (viaHelper) assert.ok(await js("performance.getEntriesByName(location.origin+'/preview').length>0"));
+    console.log('Reused image and video previews with '+(viaHelper?'helper':'manual')+' access.');
+    return frame;
+  }
   async function play(id) {
     await key('Enter');
     await check('quick');
@@ -281,6 +307,8 @@ async function run(){
   }
 
   await win.loadURL(direct);
+  await js(`['indexedDB','localStorage','sessionStorage'].forEach(name=>
+    Object.defineProperty(window,name,{get(){throw new DOMException('Unavailable','QuotaExceededError');}}))`);
   assert.ok(await js('navigator.userAgent.includes("Chrome/87.") && typeof require==="undefined"'));
   assert.deepEqual(await js('[innerWidth,innerHeight]'),[1920,1080]);
   await check('network');
@@ -323,7 +351,9 @@ async function run(){
   await key('Enter');
   await check('row-0');
   assert.equal(await text('.feature h1'),'Empty');
-  await key('Back','Back');
+  await trips();
+  const discoveredFrame=await previews(true);
+  await key('Back','Back','Back');
   await check('server-3');
   await key('ArrowDown');
   await check('network');
@@ -404,7 +434,44 @@ async function run(){
   await key('ArrowDown','Enter');
   await check('row-0');
   assert.equal(await text('.feature h1'),'Twin <clip> & "waves"');
+  const manualFrame=await previews(false);
+  assert.notEqual(manualFrame,discoveredFrame); // Same object and URLs, different source.
+  await key('Back','Enter');
+  await check('row-0');
+  assert.equal(await js('document.querySelector(".network-art img").src'),manualFrame);
+  // A rescan reuses object IDs and URLs. Hold the photo response past
+  // a focus change and check that it cannot overwrite the new backdrop.
+  await key('Back');
+  await js(`(()=>{
+    const fetch=window.fetch;
+    window.fetch=async (url,options)=>{
+      if (options.method==='POST') {
+        const response=await fetch(url,options);
+        return new Response((await response.text()).replace('<UpdateID>11','<UpdateID>12'));
+      }
+      if (url.endsWith('/trees.webp')) {
+        window.fetch=fetch;
+        const response=await fetch(url,options);
+        const blob=await response.blob();
+        window.photoSignal=options.signal;
+        return new Promise(resolve=>{window.finishPhoto=()=>resolve(new Response(blob));});
+      }
+      return fetch(url,options);
+    };
+  })()`);
+  await key('Enter');
+  await check('row-0');
+  await until('document.querySelector(".network-art img")?.naturalWidth===640');
+  const updatedFrame=await js('document.querySelector(".network-art img").src');
+  assert.notEqual(updatedFrame,manualFrame);
+  await key('ArrowDown','ArrowDown');
+  await until('!!window.finishPhoto');
+  await key('ArrowUp','ArrowUp');
+  assert.ok(await js('window.photoSignal.aborted'));
+  await js('window.finishPhoto()');
   await shot('trips');
+  assert.equal(await js('document.querySelector(".network-art img").src'),updatedFrame);
+  assert.equal(await js('document.querySelector("[data-action=row-2] img")'),null);
   await js('document.querySelector("[data-action=row-5]").focus()');
   await key('ArrowDown'); await check('row-5');
   await key('ArrowLeft'); await check('open');
@@ -511,6 +578,7 @@ async function run(){
   await key('Enter');
   await root();
   await trips();
+  await previews(true);
   await watchControls();
   await require('./network-playback.cjs')({evaluate:js,key,check,click,displayed:text,wait});
   await key('ArrowDown','Enter');

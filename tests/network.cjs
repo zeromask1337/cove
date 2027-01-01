@@ -8,6 +8,7 @@ const {realpathSync} = require('node:fs');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {createTV} = require('../scripts/tv.cjs');
+const {previewRange} = require('../scripts/previews.cjs');
 const {describe} = require('../scripts/discovery.cjs');
 const {fixture,listen,rootFolder} = require('./dlna-fixture.cjs');
 
@@ -36,8 +37,11 @@ test('Chromium 87 • direct DLNA and optional helper, nested navigation, video 
   assert.equal(searches,5);
   assert.ok(requests.some(r=>r.path==='/ctl/ContentDir' && r.id==='trips'));
   assert.ok(requests.some(r=>r.path==='/upnp/ctl/ContentDir' && r.id==='trips'));
-  assert.deepEqual(requests.filter(r=>r.id===rootFolder && r.path.startsWith('/upnp')).map(r=>r.start),[0,0,3,6,3]);
-  assert.ok(media.some(m=>m.url==='/media/sunset.webm?id=first&part=1' && m.range));
+  assert.deepEqual(requests.filter(r=>r.id===rootFolder && r.path.startsWith('/upnp')).map(r=>r.start),[0,3,0,3,6,3]);
+  const probes=media.filter(m=>m.range===previewRange());
+  assert.equal(probes.filter(m=>m.url==='/media/sunset.webm?id=first&part=1').length,4);
+  assert.ok(!probes.some(m=>/id=second|retry|lake.webp$/.test(m.url)));
+  assert.ok(media.some(m=>m.url==='/media/sunset.webm?id=first&part=1' && m.range && m.range!==previewRange()));
   assert.ok(media.some(m=>m.url==='/media/sunset.webm?id=second&part=1'));
   assert.ok(media.some(m=>m.url==='/media/lake.webp'));
   assert.ok(media.some(m=>m.url==='/media/trees.webp'));
