@@ -20,21 +20,22 @@ fn soap(id: str, offset: i64, service: str) -> str {
     xml
 }
 
-// The optional loopback helper uses exactly the same request builder.
+// The TV helper uses exactly the same request builder.
 @export("browse")
-pub fn browse(raw: [u8], offset: u32) needs { Browser } {
+pub fn browse(raw: [u8], offset: u32, version: u32) needs { Browser } {
     let id = std.text.from_utf8_lossy(raw)
     if id != "" && id.len() <= 16384 {
-        Browser.request("",soap(id,offset.to_i64(),"${SERVICE}1"),"text/xml; charset=\"utf-8\"","SOAPAction","\"${SERVICE}1#Browse\"",LIMIT,10000)
+        let service = "$SERVICE$version"
+        Browser.request("",soap(id,offset.to_i64(),service),"text/xml; charset=\"utf-8\"","SOAPAction","\"${service}#Browse\"",LIMIT,10000)
     }
 }
 
 fn send(n: Network) needs { Browser } {
     let id = n.folder.id
-    if n.control == "" {
+    if n.control == "" && n.server == "" {
         Browser.request(n.url,"","","","",LIMIT,12500)
     } else if n.mode == "helper" {
-        let json = "{\"objectId\":${std.json.encode(id)},\"start\":${n.offset}}"
+        let json = "{\"objectId\":${std.json.encode(id)},\"start\":${n.offset},\"server\":${std.json.encode(n.server)}}"
         Browser.request("/browse",json,"application/json","","",LIMIT,12500)
     } else {
         Browser.request(n.control,soap(id,n.offset,n.service),"text/xml; charset=\"utf-8\"","SOAPAction","\"${n.service}#Browse\"",LIMIT,12500)
@@ -111,6 +112,7 @@ fn resource(node: i32, base: str) -> Resource needs { Browser } {
     let parts = protocol.split(":")
     if parts[0] != "" && parts[0] != "http-get" && parts[0] != "*" { return Resource {} }
     let mime = if parts.len() > 2 { parts[2].clone() } else { "" }
+    if mime == "text/vtt" { return Resource { kind: "vtt", src: resolve(field(node,""),base) } }
     if mime.starts_with("audio/") || mime.starts_with("text/") { return Resource {} }
     let src = resolve(field(node,""),base)
     let kind = if mime.starts_with("video/") { "video" } else if mime.starts_with("image/") { "photo" } else { "" }
@@ -148,6 +150,7 @@ fn entry(node: i32, base: str) -> Item needs { Browser } {
     let inferred = ""
     let poster = resolve(value(node,"albumArtURI"),base)
     let resources = Vec.new<Resource>()
+    let subtitles = Vec.new<str>()
     let i: i32 = 0
     while true {
         let res = Browser.node(node,"res",i)
@@ -155,6 +158,10 @@ fn entry(node: i32, base: str) -> Item needs { Browser } {
         i += 1
         let r = resource(res,base)
         if r.src == "" { continue }
+        if r.kind == "vtt" {
+            if !subtitles.contains(r.src) { subtitles.push(r.src.clone()) }
+            continue
+        }
         if inferred == "" || r.kind == "video" { inferred = r.kind.clone() }
         if poster == "" && r.thumb && r.kind == "photo" { poster = r.src.clone() }
         resources.push(move r)
@@ -164,8 +171,9 @@ fn entry(node: i32, base: str) -> Item needs { Browser } {
     let best = Resource {}
     for r in move resources { if better(r,best,kind) { best = move r } }
     if best.src == "" { return Item {} }
-    let description = if kind == "video" { "Network video" } else { "Network photo" }
-    Item { id, title, kind, description, poster, src: best.src, quality: best.quality, duration: best.duration }
+    let description = if kind == "video" { value(node,"description") } else { "Network photo" }
+    if description == "" { description = value(node,"longDescription") }
+    Item { id, title, kind, description, subtitles, poster, src: best.src, quality: best.quality, duration: best.duration }
 }
 
 fn accept_page(mut n: Network, move items: Vec<Item>, returned: i64, total: i64) {
@@ -233,6 +241,9 @@ fn page(mut n: Network, root: i32) -> str needs { Browser } {
     ""
 }
 fn response(mut n: Network, status: i32, text: str) -> str needs { Browser } {
+    if status == 404 && n.server != "" && text == "server-unlisted" {
+        return "Server no longer listed. Choose Change source, then Refresh to find it again."
+    }
     if status == -1 { return "The media server took too long to respond." }
     if status == -2 { return "The server returned too much data for one page." }
     if status == 0 {
@@ -248,7 +259,7 @@ fn response(mut n: Network, status: i32, text: str) -> str needs { Browser } {
     }
     if status < 200 || status >= 300 { return "The media server returned HTTP $status. Check the address and retry." }
     if root == 0 { return INVALID_XML }
-    if n.control == "" { device(mut n,root) } else { page(mut n,root) }
+    if n.control == "" && n.server == "" { device(mut n,root) } else { page(mut n,root) }
 }
 
 test "SOAP escaping, clocks and server sized pages" {

@@ -239,7 +239,7 @@ async function openApp() {
 }
 
 function fail(err) { console.error(err.message || err); app.exit(1); }
-// The Cinema suite opens and decodes several videos on a throttled renderer.
+// Allow extra time for the app to start on a throttled renderer.
 const timeout = args.includes('--fit') ? 180000 : custom && args.includes('--test') ? 120000 : 65000;
 if(hidden) setTimeout(()=>fail(Error('Timeout')),timeout);
 app.whenReady().then(async()=>{

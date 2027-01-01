@@ -5,6 +5,7 @@ struct Viewer {
     index: u64 = 0
     origin: str = ""
     quick: bool = true
+    tv: Playback = Playback {}
     rotation: i32 = 0
     zoom: i32 = 100
     sliding: bool = false
@@ -28,7 +29,7 @@ fn elapsed(v: Viewer) -> i32 needs { Browser } {
     if v.ready { Browser.media("currentTime") } else { v.target }
 }
 fn progress(v: Viewer) needs { Browser } {
-    let ms = elapsed(v)
+    let ms = if v.tv.preview >= 0 { v.tv.preview } else { elapsed(v) }
     let end = current(v).duration
     let label = if end > 0 { stamp(end) } else { "–:––" }
     Browser.progress(stamp(ms),label,percent(ms,end))
@@ -44,17 +45,22 @@ fn sync_time(mut v: Viewer, closing: bool) needs { Browser } {
     }
 }
 fn pause(mut v: Viewer) needs { Browser } {
+    v.tv.paused = true
     v.deferred = false
     Browser.pause()
     sync_time(mut v,false)
 }
 fn play(mut v: Viewer) needs { Browser } {
     if v.error != "" { return }
+    v.tv.paused = false
     v.deferred = !v.ready && v.target > 0
     if !v.deferred { Browser.play() }
 }
 fn failure(mut v: Viewer, message: str) needs { Browser } {
     v.error = message.clone()
+    Browser.timer("hide",0)
+    Browser.timer("advance",0)
+    v.tv = Playback {}
     v.quick = false
     v.sliding = false
     v.loading = false
@@ -68,17 +74,18 @@ fn seek_to(mut v: Viewer, ms: i32) needs { Browser } {
         failure(mut v,"This video cannot seek to that position.")
     }
 }
-fn jump(mut v: Viewer, dir: i32) needs { Browser } {
-    let ms = jump_ms(elapsed(v),dir,current(v).duration)
-    seek_to(mut v,ms)
-}
 fn prepare(mut v: Viewer) needs { Browser } {
     if v.ready { return }
     if v.target > 0 && Browser.media("seekable") == 0 && Browser.media("readyState") < 3 { return }
     v.ready = true
     let ms = v.target
     if ms > 0 { seek_to(mut v,ms) } else { sync_time(mut v,false) }
-    if v.deferred { play(mut v) }
+    if v.deferred {
+        // The catalog can disagree with the decoder. Playing at EOF restarts
+        // the file in Chromium, so leave a true endpoint to seeked/ended.
+        v.deferred = false
+        if ms < current(v).duration { play(mut v) }
+    }
 }
 
 fn media_event(mut v: Viewer, event: str) needs { Browser } {
@@ -125,6 +132,9 @@ fn media_event(mut v: Viewer, event: str) needs { Browser } {
 }
 
 fn load(mut v: Viewer, fresh: bool, autoplay: bool) needs { Browser } {
+    Browser.timer("advance",0)
+    Browser.timer("hide",0)
+    v.tv = Playback {}
     Browser.release()
     v.ready = false
     v.deferred = false
@@ -135,6 +145,7 @@ fn load(mut v: Viewer, fresh: bool, autoplay: bool) needs { Browser } {
     let t = current(v)
     Browser.mount(t.kind,t.src,t.poster,t.title)
     if video(v) {
+        for url in t.subtitles { Browser.subtitle(url) }
         let ms = start_ms(t.at,t.duration,if fresh { 1 } else { 0 })
         v.target = ms
         v.notice = "Loading video…"
@@ -165,9 +176,11 @@ fn remember(mut a: App) needs { Browser } {
 
 fn adjacent(mut a: App, delta: i32) needs { Browser } {
     if a.viewer.sequence.len() < 2 { return }
-    let autoplay = playing(a.viewer)
+    let autoplay = video(a.viewer) || playing(a.viewer)
     remember(mut a)
-    a.viewer.index = step(a.viewer.index.to_i32(),delta,a.viewer.sequence.len().to_i32(),1).to_u64()
+    let wrap = if video(a.viewer) { 0 } else { 1 }
+    a.viewer.index = step(a.viewer.index.to_i32(),delta,a.viewer.sequence.len().to_i32(),wrap).to_u64()
+    if video(a.viewer) { a.focus = "quick" }
     a.viewer.rotation = 0
     a.viewer.zoom = 100
     load(mut a.viewer,false,autoplay)
@@ -181,9 +194,8 @@ fn transport(mut v: Viewer, id: str) needs { Browser } {
     }
     let toggle = id == "toggle" || id == "quick"
     if video(v) {
-        if id == "jumpback" || id == "jumpforward" { jump(mut v,if id == "jumpback" { -1 } else { 1 }) }
-        else if toggle && playing(v) { pause(mut v) }
-        else if toggle || id == "fromstart" {
+        if id == "pause" || (toggle && playing(v)) { pause(mut v) }
+        else if toggle || id == "fromstart" || id == "play" {
             if id == "fromstart" || Browser.media("ended") != 0 { seek_to(mut v,0) }
             play(mut v)
         }

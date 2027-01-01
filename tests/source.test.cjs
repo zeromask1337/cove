@@ -4,36 +4,46 @@ const fs = require('node:fs');
 const test = require('node:test');
 const {pack} = require('../scripts/pack.cjs');
 const bind = require('../app/bridge.js');
+const {address} = require('../scripts/browser-host.cjs');
 
-test('Blood renders the demo shelves in order and resolves each local media file',()=>{
-  let html, mounted;
-  const {dispatch}=bind({
-    render:(_,markup)=>{html=markup;},mount:(...args)=>{mounted=args;},
-    release(){},timer(){},media:()=>0,play(){},progress(){},tools(){}
+test('startup and Back stay on the chooser until a server is selected',()=>{
+  let html, focus, history;
+  const requests=[];
+  const {dispatch,keydown}=bind({
+    render:(_,markup,key,back)=>{html=markup; focus=key; history=!!back;},
+    url:address,abort(){},request:(...args)=>requests.push(args)
   });
   dispatch('start');
-  for(const [group,ids] of [['videos',['bay','summit','dune','surf','green','night']],
-                           ['photos',['cliff','car','hike','ice','camper','river']]]) {
-    dispatch('click','nav-'+group);
-    assert.deepEqual([...html.matchAll(/src='media\/(\w+)\.webp'/g)].map(m=>m[1]),ids);
-    for(const [index,id] of ids.entries()) {
-      dispatch('click',index?'file-'+id:'open');
-      const poster='media/'+id+'.webp';
-      assert.deepEqual(mounted.slice(0,3),group==='videos'?['video','media/sunset.webm',poster]:['photo',poster,poster]);
-      dispatch('back');
-    }
-  }
+  assert.match(html,/Choose a source/);
+  assert.match(html,/Connect manually/);
+  assert.equal(focus,'network');
+  assert.equal(history,false);
+  assert.doesNotMatch(html,/<img|<video|data-action='(?:cancel|demo|open)'/);
+  keydown('GoBack','network',461);
+  assert.equal(focus,'network');
+  keydown('Enter',focus);
+  assert.equal(focus,'address');
+  assert.equal(history,true);
+  dispatch('input','http://localhost/device.xml');
+  dispatch('back');
+  assert.equal(focus,'network');
+  assert.deepEqual(requests,[]);
+  dispatch('click','network');
+  assert.match(html,/value='http:\/\/localhost\/device.xml'/);
+  dispatch('click','connect');
+  assert.equal(requests.length,1);
+  assert.equal(requests[0][0],'http://localhost/device.xml');
+  dispatch('back');
+  assert.equal(focus,'network');
+  assert.equal(history,false);
 });
 
-test('one generated bridge runs locally and packs one copy of every asset',()=>{
+test('one generated bridge runs locally and packs without library content',()=>{
   assert.deepEqual(fs.readdirSync('app').filter(name=>name.endsWith('.js')),['bridge.js']);
+  assert.ok(!fs.existsSync('app/media'));
   const html=pack(fs.readFileSync('app/index.html','utf8'));
-  assert.doesNotMatch(html,/<script src=/);
-  assert.equal(html.match(/data:video\/webm;base64,/g).length,1);
-  assert.equal(html.match(/data:image\/webp;base64,/g).length,12);
-  const assets=JSON.parse(html.match(/window.coveMedia=(.*);\n/)[1]);
-  for(const name of fs.readdirSync('app/media').filter(f=>/\.web[mp]$/.test(f))) {
-    assert.ok(Buffer.from(assets[name].split(',')[1],'base64').equals(fs.readFileSync('app/media/'+name)),name);
-  }
+  assert.doesNotMatch(html,/<script src=|<link rel="stylesheet"|coveMedia|data:(?:video|image)\//);
   assert.ok(html.includes(fs.readFileSync('app/bridge.js','utf8')));
+  const wasm=Buffer.from(html.match(/atob\('([^']+)'\)/)[1],'base64');
+  assert.doesNotMatch(wasm.toString('utf8'),/After Hours|Offline demo|media\/sunset|Toshiba via Keenetic/);
 });
