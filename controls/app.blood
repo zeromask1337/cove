@@ -219,8 +219,9 @@ fn destination(a: App, dir: str) -> str {
                 if key.starts_with("row-") {
                     if dir == "left" { return "open" }
                     if right && f.next >= 0 { return "nextpage" }
-                    if right || (down && a.index+1 == a.list.len()) {
-                        return if first == "" { picked } else { first }
+                    // Tab can focus a different row without changing the featured item.
+                    if right || (down && key == "row-${a.list.len()-1}") {
+                        return if first == "" { key.clone() } else { first }
                     }
                 } else if keys.contains("open") {
                     if up { return "up" }
@@ -243,7 +244,9 @@ fn navigate(mut a: App, dir: str) -> bool needs { Browser } {
         if dir == "down" {
             a.viewer.quick = false
             a.focus = "toggle"
-        } else if dir != "up" {
+        } else if dir == "up" {
+            a.focus = "quick"
+        } else {
             let delta: i32 = if dir == "left" { -1 } else { 1 }
             adjacent(mut a,delta)
         }
@@ -283,7 +286,10 @@ fn draw(mut a: App) needs { Browser } {
         css.push(" viewer")
         if a.viewer.error != "" { a.focus = "retry" }
         if video(a.viewer) { css.push(" movie") }
-        if !video(a.viewer) && a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" { css.push(" sliding") }
+        if !video(a.viewer) && a.viewer.quick && playing(a.viewer) && a.viewer.notice == "" {
+            css.push(" sliding")
+            if a.focus != "quick" { css.push(" show-tools") }
+        }
         viewer_ui(mut a.rows,a.viewer,a.autoplay)
     } else if a.picker != "" { picker_ui(mut a) }
     else {
@@ -319,18 +325,14 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
             a.focus = "quick"
             Browser.focus("quick")
         }
-        Browser.tools(false)
+        // Never hide a secondary action that OK would still activate.
+        if a.focus == "quick" { Browser.tools(false) }
         return false
-    } else if name == "player-focus" {
-        if viewing(a) && video(a.viewer) && valid(a,data) {
+    } else if name == "pointermove" || name == "focus" || (name == "click" && data == "address") {
+        if data != "" && data != a.focus && valid(a,data) {
             a.focus = data.clone()
-            a.viewer.tv.hidden = false
             Browser.focus(data)
-            Browser.tools(true)
-            video_timer(a.viewer)
         }
-        return false
-    } else if name == "pointermove" {
         if viewing(a) && video(a.viewer) {
             a.viewer.tv.hidden = false
             Browser.tools(true)
@@ -341,10 +343,6 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
     else if name == "click" {
         if viewing(a) { a.viewer.tv.hidden = false }
         let key = if data == "" { a.focus.clone() } else { data.clone() }
-        if key == "address" {
-            a.focus = "address"
-            return false
-        }
         activate(mut a,key)
     } else if name == "response" {
         if a.discovery.state == "loading" {

@@ -33,11 +33,12 @@ footer{padding:1.8vw 4.4vw 1.55vw;border-top:1px solid var(--line)}
 .control{margin-right:1.75vw}label{display:block;margin-bottom:.75vw;color:var(--muted)}
 .stepper{background:#1a1b20;border:.09vw solid #393940;border-radius:.85vw}
 .stepper button{border:0;background:transparent;height:4.68vw;min-width:4.52vw;font-size:1.92vw;padding:0;color:#c0bfc6}
-.stepper button:nth-child(2){font-size:1.48vw;color:#fff;min-width:13.12vw;border-left:1px solid #33333b;border-right:1px solid #33333b;border-radius:0}
+.stepper button:nth-child(2){font-size:1.48vw;color:#fff;min-width:13.12vw;background:#24252c;border-radius:0}
 #mode{min-width:9.9vw}
 #pause{margin-left:auto;margin-right:1.35vw;width:13vw}
 .primary{background:#ff775e;color:#1b0c09;border:none;font-weight:620;padding:0 2vw}
 button:hover,.stepper button:hover,#calibrate:hover{background:#97634f;color:#fff;border-color:transparent}
+button.primary:hover:not(:focus){background:#ffa88f;color:#1b0c09}
 button:focus,.stepper button:focus,#calibrate:focus{outline:none;background:#fff3e9;color:#171514;border-color:transparent}
 #profile:hover svg:last-child,#profile:focus svg:last-child{color:inherit}
 .hints{font-size:1.05vw;color:#aba9b1;justify-content:space-between;margin-top:1.7vw}

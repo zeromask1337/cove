@@ -57,7 +57,7 @@ async function run(){
   }
   async function check(id) {
     await until(active+'==='+JSON.stringify(id));
-    assert.equal(await js('document.querySelectorAll(".active").length'),1);
+    assert.deepEqual(await js('[...document.querySelectorAll(".active")].map(el=>el.dataset.action)'),[id]);
     await checkFocus(js,id);
   }
   async function shot(id) {
@@ -297,7 +297,14 @@ async function run(){
   await checkFocus(js,'connect');
   await mouse('mousePressed'); await mouse('mouseReleased');
   await wc.debugger.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
-  await checkFocus(js,'address');
+  await check('address');
+  // Tab changes native focus. The remote must continue from that control.
+  for(const type of ['keyDown','keyUp']){
+    await wc.debugger.sendCommand('Input.dispatchKeyEvent',{type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+  }
+  await check('connect');
+  await key('ArrowRight'); await check('mode');
+  await key('ArrowUp'); await check('address');
   await enterAddress('file:///not-a-server');
   assert.match(await text('[role=alert]'),/HTTP/);
   await enterAddress(server+'/device.xml');
@@ -352,6 +359,8 @@ async function run(){
   await check('row-0');
   assert.equal(await text('.feature h1'),'Twin <clip> & "waves"');
   await shot('trips');
+  await js('document.querySelector("[data-action=row-5]").focus()');
+  await key('ArrowDown'); await check('row-5');
   await key('ArrowLeft'); await check('open');
   assert.equal(await js('document.querySelector(".entry.selected").dataset.action'),'row-0');
   await key('ArrowRight','ArrowRight'); await check('row-0');
@@ -454,8 +463,15 @@ async function run(){
   await key('ArrowDown','Enter');
   await until('document.querySelector(".viewpicture img")?.naturalWidth>0');
   await key('Enter');
-  await until('document.querySelector(".viewpicture img")?.src.endsWith("/trees.webp")');
-  await key('Enter','ArrowDown','ArrowRight','ArrowRight','Enter');
+  await js('document.querySelector("[data-action=leave]").focus()');
+  // Check between the hide timer and the slide change, then after the redraw.
+  await wait(3100);
+  const opacity=()=>js('getComputedStyle(document.querySelector(".transport")).opacity');
+  assert.equal(await opacity(),'1');
+  await until('document.querySelector(".viewpicture img")?.src.endsWith("/trees.webp") && document.querySelector(".viewpicture img").naturalWidth>0');
+  await check('leave');
+  assert.equal(await opacity(),'1');
+  await key('ArrowUp','Enter','ArrowDown','ArrowRight','ArrowRight','Enter');
   await check('rotate');
   assert.equal(await js('document.querySelector(".viewpicture").style.getPropertyValue("--angle")'),'90deg');
   await click('fav');

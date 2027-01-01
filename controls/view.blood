@@ -95,7 +95,9 @@ fn viewer_ui(mut rows: Vec<Vec<str>>, v: Viewer, autoplay: bool) -> str needs { 
         else { "${icon("play")}Slideshow" }
     let tools = button("leave",icon("back"),"round","Back to library")
     if v.quick {
-        rows.push(row(["quick"]))
+        // Keep the remote default first and accept Tab focus on the other buttons.
+        if seq { rows.push(row(["quick","leave","prev","next"])) }
+        else { rows.push(row(["quick","leave"])) }
         rows.push(row(["more"]))
         if seq { tools.push(btn("prev","${icon("left")}Previous","ghost")) }
         tools.push(btn("quick",play_label,"primary"))

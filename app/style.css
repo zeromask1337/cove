@@ -100,6 +100,7 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .choice small{display:block;color:var(--soft);font-size:1.38vw;font-weight:400;margin-top:.36vw}
 #tv .choice em{font-size:1.22vw;font-style:normal;color:var(--accent)}
 #tv .chooser .actions{margin-top:1vw}
+#tv .chooser input:hover:not(:focus)::placeholder{font-style:italic}
 #tv .chooser input::placeholder{color:var(--placeholder,var(--soft));opacity:1}
 #tv .chooser input{font:inherit;letter-spacing:0;border:.1vw solid #ffffff38;background:#16181e;color:#fff;border-radius:.72vw;padding:1.2vw;user-select:text;min-width:0}
 #tv .chooser p{font-size:1.38vw;color:var(--soft)}
