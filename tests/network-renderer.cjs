@@ -39,7 +39,7 @@ async function run(){
   await viewport(1920,1080);
   async function key(...keys){
     for(const k of keys) {
-      const evt=k==='Back'?{keyCode:461}:typeof k==='number'?{keyCode:k}:{key:k};
+      const evt=k==='Back'?{keyCode:461}:typeof k==='number'?{keyCode:k}:typeof k==='string'?{key:k}:k;
       await js('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,cancelable:true,...'+JSON.stringify(evt)+'}))');
     }
   }
@@ -157,6 +157,16 @@ async function run(){
     await until('!document.querySelector("#tv").classList.contains("show-tools")');
     await key('ArrowUp');
     await check('toggle');
+    const hidden='!!document.querySelector("#tv.movie:not(.show-tools) video")';
+    const running=await js(video+'.currentTime');
+    const heldUp={key:'ArrowUp',repeat:true};
+    await key('ArrowUp');
+    assert.ok(await js(hidden));
+    await key(heldUp);
+    assert.ok(await js(hidden));
+    await until('!'+video+'.paused && '+video+'.currentTime>'+running);
+    await key('ArrowUp',heldUp);
+    await check('toggle');
     await key('ArrowDown');
     await check('description');
     await wait(4200);
@@ -199,6 +209,25 @@ async function run(){
     assert.equal(await js('getComputedStyle(document.querySelector(".timeline i"),"::after").width'),'0px');
     assert.ok(await js('Math.abs(document.activeElement.getBoundingClientRect().x+document.activeElement.offsetWidth/2-innerWidth/2)<1'));
     assert.deepEqual(await js('[...document.querySelectorAll(".transport-keys button")].map(b=>b.dataset.action)'),['toggle','next']);
+    const pausedAt=await js(video+'.currentTime');
+    const row=['leave','queue','fromstart','toggle','next','fav','captions','settings'];
+    for (const [i,action] of row.entries()) {
+      const offset=i-row.indexOf('toggle');
+      await key(...Array(Math.abs(offset)).fill(offset<0?'ArrowLeft':'ArrowRight'));
+      await check(action);
+      await key(38);
+      assert.ok(await js(hidden),'Up should hide controls from '+action);
+      assert.ok(await js(video+'.paused'));
+      assert.equal(await js(video+'.currentTime'),pausedAt);
+      await key('ArrowDown');
+      await check('toggle');
+    }
+    await key('ArrowUp','ArrowLeft');
+    await until('!!document.querySelector(".movie.show-tools #preview-time")');
+    await key('Back');
+    await check('quick');
+    assert.equal(await js(video+'.currentTime'),pausedAt);
+    await key('ArrowDown');
     const copy='document.querySelector(".description-copy")';
     const bounds='document.querySelector(".description").getBoundingClientRect()';
     const collapsed=await js(bounds+'.top');
@@ -225,6 +254,8 @@ async function run(){
     await key('ArrowRight'); await check('next');
     await key('ArrowRight','ArrowRight','ArrowRight','Enter');
     await check('speed');
+    await key('ArrowUp'); await check('panel-back');
+    await key('ArrowDown'); await check('speed');
     await shot('settings');
     await key('Enter');
     await check('rate-100');
@@ -261,6 +292,8 @@ async function run(){
     await shot('missing-description');
     await key('ArrowUp'); await check('toggle');
     await key('ArrowLeft'); await check('prev');
+    await key('ArrowUp');
+    assert.ok(await js(hidden));
     await key('MediaTrackPrevious');
     await until(video+'.src.includes("id=first") && '+video+'.currentTime>=18');
     const end=async()=>{

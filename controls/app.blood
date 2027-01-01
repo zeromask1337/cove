@@ -321,8 +321,7 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
         return false
     } else if name == "hide" {
         if viewing(a) && video(a.viewer) {
-            a.viewer.tv.hidden = true
-            a.focus = "quick"
+            hide_video_controls(mut a)
             Browser.focus("quick")
         }
         // Never hide a secondary action that OK would still activate.
@@ -431,6 +430,8 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
         let scan = id == "rewind" || id == "forward"
         if repeated && dir == "" && !scan { return true }
         let hidden = a.viewer.tv.hidden
+        // Holding Up must not immediately reveal the controls it just hid.
+        if hidden && dir == "up" && repeated { return true }
         a.viewer.tv.hidden = false
         if dir != "" || scan {
             let preview = a.viewer.tv.preview >= 0
@@ -439,7 +440,7 @@ fn keydown(mut a: App, key: str, target: str, flags: i32) -> bool needs { Browse
             else if hidden && (dir == "up" || dir == "down") { a.focus = "toggle" }
             else { video_move(mut a,dir,repeated) }
             if (!scan || preview) && panel == a.viewer.tv.panel && preview == (a.viewer.tv.preview >= 0) {
-                Browser.tools(true)
+                Browser.tools(!a.viewer.tv.hidden)
                 Browser.focus(a.focus)
                 if preview { progress(a.viewer) }
                 video_timer(a)
