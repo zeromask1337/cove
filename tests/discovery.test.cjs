@@ -142,6 +142,6 @@ test('direct launch gates discovery and binds Browse only to current server IDs 
   available=false;
   assert.equal(await (await post('/discover')).text(),'<servers></servers>');
   assert.equal((await browse(id)).status,404);
-  assert.deepEqual(requests,[{id:'0',start:0,count:6,path:'/upnp/ctl/ContentDir'}]);
+  assert.deepEqual(requests,[{id:'0',start:0,count:32,path:'/upnp/ctl/ContentDir'}]);
   assert.deepEqual(actions,['"urn:schemas-upnp-org:service:ContentDirectory:2#Browse"']);
 });

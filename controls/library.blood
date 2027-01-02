@@ -6,6 +6,8 @@ struct Item {
     kind: str = ""
     src: str = ""
     poster: str = ""
+    stream_token: str = ""
+    art_token: str = ""
     revision: str = ""
     quality: str = ""
     description: str = ""
@@ -21,11 +23,8 @@ struct Folder {
     title: str = ""
     group: str = "folders"
     entries: Vec<Item> = Vec.new<Item>()
-    start: i64 = 0
-    total: i64 = -1
     returned: i64 = 0
-    next: i64 = -1
-    offsets: Vec<i64> = Vec.new<i64>()
+    top: u64 = 0
     loaded: bool = false
     index: u64 = 0
     picked: str = ""
@@ -44,7 +43,8 @@ struct Network {
     favorites: Vec<Item> = Vec.new<Item>()
     watched: Map<str,Item> = Map.new<str,Item>()
     pending: bool = false
-    offset: i64 = 0
+    catalog: Catalog = Catalog {}
+    waiting_covers: Vec<str> = Vec.new<str>()
     error: str = ""
 }
 
@@ -75,6 +75,11 @@ fn find_id(items: Vec<Item>, id: str) -> i32 {
 fn select(mut a: App, index: u64) {
     a.index = index
     let id = if index < a.list.len() { a.list[index].id.clone() } else { "" }
+    let top = a.net.folder.top
+    if index < top { a.net.folder.top = index }
+    else if index >= top+VISIBLE { a.net.folder.top = index+1-VISIBLE }
+    if a.list.len() <= VISIBLE { a.net.folder.top = 0 }
+    else if a.net.folder.top+VISIBLE > a.list.len() { a.net.folder.top = a.list.len()-VISIBLE }
     a.net.folder.index = index
     a.net.folder.picked = move id
 }
@@ -91,20 +96,12 @@ fn refresh_list(mut a: App) {
     select(mut a, if idx < 0 { 0 } else { idx.to_u64() })
 }
 
-fn favorite_page(mut n: Network, start: i64) {
-    let total = n.favorites.len().to_i64()
-    let offset = if start >= total && start >= PAGE { start - PAGE } else { start }
-    let f = Folder { group: "stars", title: "Favorites", start: offset, total, loaded: true,
-        picked: n.folder.picked.clone(), index: n.folder.index }
-    for i in offset.to_u64()..n.favorites.len() {
-        if f.entries.len() == PAGE.to_u64() {
-            f.next = offset+PAGE
-            break
-        }
-        f.entries.push(n.favorites[i].clone())
-    }
-    f.returned = f.entries.len().to_i64()
-    n.folder = move f
+const VISIBLE: u64 = 7
+
+fn favorites(mut n: Network) {
+    n.folder = Folder { group: "stars", title: "Favorites", loaded: true,
+        entries: n.favorites.clone(), returned: n.favorites.len().to_i64(),
+        top: n.folder.top, picked: n.folder.picked.clone(), index: n.folder.index }
 }
 
 fn save_item(mut a: App, t: Item) {
@@ -119,28 +116,25 @@ fn save_item(mut a: App, t: Item) {
     }
     for item in mut a.net.folder.entries { if item.id == t.id && item.src == t.src { item = t.clone() } }
     if a.net.folder.group == "stars" {
-        let start = a.net.folder.start
-        favorite_page(mut a.net,start)
+        favorites(mut a.net)
     }
 }
 
-test "favorite pages restore the nearest surviving row without a server fetch" {
+test "favorites restore the nearest surviving row without a server fetch" {
     let a = App { network: true }
     for i in 0..8 {
         save_item(mut a,Item { kind: "video", id: "$i", liked: true })
     }
     filter(mut a.net,"stars")
     folder_focus(mut a)
-    assert a.list.len() == 6
-    favorite_page(mut a.net,6)
-    folder_focus(mut a)
-    select(mut a,1)
+    assert a.list.len() == 8
+    select(mut a,7)
     for id in ["7","6"] {
         assert a.net.folder.picked == id
         save_item(mut a,Item { kind: "video", id: id.clone(), liked: false })
         folder_focus(mut a)
     }
-    assert a.net.folder.start == 0 && a.list.len() == 6
+    assert a.net.folder.top == 0 && a.list.len() == 6
 }
 
 test "a reindexed DLNA object only resumes the same stream" {
@@ -149,7 +143,7 @@ test "a reindexed DLNA object only resumes the same stream" {
     for src in ["url","other"] {
         let items = Vec.new<Item>()
         items.push(Item { id: "x", src: src.clone(), kind: "video" })
-        accept_page(mut a.net,move items,1,1)
+        publish(mut a.net,Listing { entries: move items, offset: 1 })
         folder_focus(mut a)
         assert a.list[0].liked
         assert a.list[0].at == (if src == "url" { 8000 } else { 0 })

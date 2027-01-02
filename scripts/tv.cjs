@@ -94,10 +94,11 @@ function createTV({host,peer,control,findServers=discover}) {
     const source=url ? '' : payload.server;
     if (req.url==='/preview') {
       const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),4000);
+      const timeout=setTimeout(()=>controller.abort(),18000);
       res.on('close',()=>controller.abort());
       try {
-        const blob=await previews.read(payload.token,source,controller.signal);
+        const {blob,scaled}=await previews.read(payload.token,source,controller.signal,payload.video);
+        if (scaled) res.setHeader('X-Cove-Thumbnail','1');
         return reply(200,Buffer.from(await blob.arrayBuffer()),blob.type);
       } catch { if (!res.destroyed) reply(404); return; }
       finally { clearTimeout(timeout); }
@@ -114,7 +115,13 @@ function createTV({host,peer,control,findServers=discover}) {
       if (result.ok && text.includes('protocolInfo')) {
         try {
           const pairs=await previews.register(text,device.base||url,source);
-          res.setHeader('X-Cove-Previews',pairs);
+          // Large folders can exceed HTTP header limits. Keep the metadata
+          // separate from the XML, including on servers using CDATA.
+          if (payload.previews===true) {
+            res.setHeader('X-Cove-Previews','inline');
+            return reply(result.status,pairs+'\n'+text);
+          }
+          if (pairs.length<=8192) res.setHeader('X-Cove-Previews',pairs);
         } catch { /* Optional metadata must never prevent browsing. */ }
       }
       // Keep SOAP faults (including HTTP 500) available to the player. Serve

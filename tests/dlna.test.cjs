@@ -54,7 +54,7 @@ test('the helper serves one peer and a fixed upstream, rejects unsolicited write
   assert.equal(result.status,200);
   assert.equal(result.headers.get('cache-control'),'no-store');
   assert.match(await result.text(),/Trips &amp;amp; family/);
-  assert.deepEqual(requests,[{id:rootFolder,start:3,count:6,path:'/ctl/ContentDir'}]);
+  assert.deepEqual(requests,[{id:rootFolder,start:3,count:32,path:'/ctl/ContentDir'}]);
   assert.deepEqual(actions,['"urn:schemas-upnp-org:service:ContentDirectory:1#Browse"']);
   const fault=await post({objectId:'missing',start:0});
   assert.equal(fault.status,500);
