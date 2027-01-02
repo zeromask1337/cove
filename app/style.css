@@ -144,14 +144,16 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .preview{position:relative;overflow:hidden;border-radius:.42vw;background:#0002}
 #tv .preview img{position:absolute;inset:0}
 #tv .folder-icon svg{width:2.45vw;height:2.45vw}
-#tv .folder-icon.stack{position:relative;isolation:isolate}
+/* The file list tucks the prints between a tabbed back and a shallow pocket. */
+#tv .folder-icon.stack{position:relative;isolation:isolate;filter:drop-shadow(0 .12vw .15vw #160b0659)}
 #tv .stack svg{display:none}
-#tv .stack:before,#tv .stack:after,#tv .stack img{position:absolute;width:4.15vw;height:2.88vw;left:1.05vw;top:.25vw;border:.16vw solid #f9f4e9;border-radius:.2vw;background:#67615d;box-shadow:0 .12vw .32vw #0009}
-#tv .stack:before,#tv .stack:after{content:"";box-sizing:border-box}
-#tv .stack:before,#tv .stack img:nth-of-type(3){transform:translate(-.78vw,-.12vw) rotate(-13deg);filter:brightness(.76)}
-#tv .stack:after,#tv .stack img:nth-of-type(2){transform:translate(.78vw,-.1vw) rotate(12deg);filter:brightness(.88);z-index:1}
-#tv .stack img:nth-of-type(2){z-index:2}
-#tv .stack img:first-of-type{transform:translateY(.25vw) rotate(-3deg);z-index:3}
+#tv .stack:before,#tv .stack:after{content:"";position:absolute;box-sizing:border-box;border-radius:.32vw}
+#tv .stack:before{inset:-.13vw .44vw -.1vw;background:linear-gradient(#ffce7e,#c5792f 52%,#975024);clip-path:polygon(0 0,32% 0,42% 16%,100% 16%,100% 100%,0 100%)}
+#tv .stack img{position:absolute;width:3.64vw;height:2.56vw;left:1.36vw;top:.41vw;border:.14vw solid #fff9ee;border-radius:.15vw;box-shadow:0 .06vw .18vw #3215029c}
+#tv .stack img:nth-of-type(3){transform:translate(-.53vw,.03vw) rotate(-12deg);filter:brightness(.8)}
+#tv .stack img:nth-of-type(2){transform:translate(.6vw,-.18vw) rotate(11deg);filter:brightness(.91);z-index:1}
+#tv .stack img:first-of-type{transform:rotate(-4deg);z-index:2}
+#tv .stack:after{inset:2.02vw .32vw -.18vw;z-index:3;background:linear-gradient(175deg,#ffe4a0,#ffc465 54%,#e69b44);clip-path:polygon(0 22%,58% 22%,68% 0,100% 0,97% 100%,3% 100%);box-shadow:inset 0 -.09vw .1vw #b16533aa}
 #tv .entry strong{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:510;font-size:1.56vw}
 #tv .entry span{color:var(--soft);font-size:1.26vw;font-variant-numeric:tabular-nums}
 #tv .scan{display:none;flex:none;width:1vw;height:1vw;border:.14vw solid #ffffff38;border-top-color:var(--accent);border-radius:50%}
