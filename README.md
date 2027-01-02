@@ -10,7 +10,7 @@ Cove opens on **Choose a source**. The TV launch discovers DLNA servers on your 
 
 Open [app/index.html](app/index.html) or the standalone export in an ordinary browser for direct network access. **Run Cinema** in T3 Code, **Open Cove.command** and `npm start` launch the offline TV lab, where you can test the chooser and address form. The lab blocks network requests. There are no npm dependencies. The preview tests require FFmpeg on your PATH.
 
-Use the arrows and Return to select an item, or click it. Escape acts as Back. For a partially watched video, choose **Resume** or **Start over**. In the [video player](docs/tv-playback.md), OK toggles playback. Left and Right preview a seek. Press OK to confirm or Back to cancel. Down from the timeline reaches Play/Pause. Press Down once more to read the description, then Back to return to Play/Pause. More videos is on the left of the controls. Back closes panels, hides controls and returns to the library. In the photo viewer, OK toggles the slideshow and Left or Right changes the photo.
+Use the arrows and Return to select an item, or click it. Escape acts as Back. For a partially watched video, choose **Resume** or **Start over**. In the [video player](docs/tv-playback.md), OK toggles playback. Down from the timeline reaches Play/Pause. Up from any button in that row hides the controls without changing playback. Press Left or Right with the controls hidden or the timeline focused to preview a seek, then OK to confirm or Back to cancel. From full screen, Up or Down reveals Play/Pause. Press Down once more to read the description, then Back to return to Play/Pause. More videos is on the left of the controls. Back closes panels, hides controls and returns to the library. In the photo viewer, OK toggles the slideshow and Left or Right changes the photo.
 
 ## Try the Toshiba on the TV
 
@@ -77,6 +77,8 @@ The [generator](scripts/generate-bridge.cjs) reads [Blood's browser service decl
 The build targets wasm32 with SIMD disabled. Rebuilding requires Clang with wasm32 support and wasm-ld. The build script can use the linker from Rust. See the [integration notes](docs/media-player.md) for network behavior and acceptance checks.
 
 ## TV testing
+
+For an existing macOS Cove Spaces setup, [update the simulator launcher](scripts/simulator/) to keep the LG remote beside the TV on fresh launches and reused workspaces.
 
 The local calibration for the NanoCell measured a balanced CPU slowdown of **3.1×** on the original Mac. The UI target is 1920 × 1080. The profile belongs to this computer. Measurements, browser sessions and local tools are ignored by Git. Without a local profile the runner shows an uncalibrated 4× estimate. To measure a TV, open TV Lab, select **Calibrate TV**, and visit the displayed address on the TV.
 

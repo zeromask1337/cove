@@ -90,6 +90,8 @@ module.exports = async ({evaluate,key,check,click,displayed,wait}) => {
   await check('quick');
   assert.equal(seconds(await displayed('.timebar span:last-child')),36);
   const from=await pause();
+  await key('ArrowDown','ArrowUp');
+  assert.ok(await evaluate('!!document.querySelector(".movie:not(.show-tools) video")'));
   await jump('ArrowRight',from+10);
   await jump('ArrowLeft',from);
   await jump('ArrowLeft',0);
@@ -101,7 +103,9 @@ module.exports = async ({evaluate,key,check,click,displayed,wait}) => {
   await click('fav'); await check('fav');
   assert.equal(await evaluate('document.querySelector("[data-action=fav]").getAttribute("aria-pressed")'),'true');
   await until('uninterrupted favorite redraw',v=>v.count===1 && v.same && !v.paused && v.time>resumed.time+0.2);
-  await key('ArrowUp'); await check('quick');
+  await key('ArrowUp');
+  assert.ok(await evaluate('!!document.querySelector(".movie:not(.show-tools) video")'));
+  assert.ok(!(await media()).paused);
   const saved=await pause();
   await leaveVideo('row-0');
   assert.match(await displayed('[data-action=open]'),/Resume/);

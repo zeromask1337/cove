@@ -90,6 +90,11 @@ fn close_panel(mut a: App) {
     }
 }
 
+fn hide_video_controls(mut a: App) {
+    a.viewer.tv.hidden = true
+    a.focus = "quick"
+}
+
 fn video_back(mut a: App) -> bool needs { Browser } {
     if a.viewer.error != "" || a.viewer.tv.hidden { return false }
     if a.viewer.tv.countdown > 0 {
@@ -98,10 +103,7 @@ fn video_back(mut a: App) -> bool needs { Browser } {
     } else if a.viewer.tv.panel != "" { close_panel(mut a) }
     else if a.viewer.tv.preview >= 0 { finish_seek(mut a,false) }
     else if a.focus == "description" { a.focus = "toggle" }
-    else {
-        a.viewer.tv.hidden = true
-        a.focus = "quick"
-    }
+    else { hide_video_controls(mut a) }
     true
 }
 
@@ -162,8 +164,9 @@ fn video_move(mut a: App, dir: str, held: bool) needs { Browser } {
     } else if a.focus == "quick" && horizontal {
         skip(mut a,if dir == "left" { -1 } else { 1 },held)
     } else if a.viewer.tv.preview < 0 {
-        if dir == "up" { a.focus = "quick" }
-        else if dir == "down" { a.focus = if a.focus == "quick" { "toggle" } else { "description" } }
+        if dir == "up" {
+            if a.focus != "quick" && !held { hide_video_controls(mut a) }
+        } else if dir == "down" { a.focus = if a.focus == "quick" { "toggle" } else { "description" } }
         else { a.focus = destination(a,dir) }
     }
 }
