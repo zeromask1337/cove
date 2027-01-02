@@ -107,8 +107,8 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .chooser p[role=alert]{color:var(--accent)}
 #tv.directory{background:radial-gradient(ellipse at 12% 50%,#392d2b,transparent 58%),var(--bg)}
 #tv.directory nav{margin-left:4vw;gap:2.3vw}
-#tv .network-art{inset:0 40% 0 0;background:none}
-#tv .network-art:after{background:linear-gradient(90deg,transparent 15%,#0d0e13 100%),linear-gradient(0deg,#0d0e13 5%,#0d0e1388 55%,#0d0e13 98%)}
+#tv .scene.network-art{inset:0 40% 0 0;background:none}
+#tv .scene.network-art:after{background:linear-gradient(90deg,transparent 15%,#0d0e13 100%),linear-gradient(0deg,#0d0e13 5%,#0d0e1388 55%,#0d0e13 98%)}
 #tv .network-art:empty:after{display:none}
 #tv .directory-path{position:relative;display:flex;align-items:center;margin:0 4.25vw;gap:1.6vw;height:4vw}
 #tv .directory-path strong{font-size:1.56vw;font-weight:530;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -121,6 +121,20 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .feature .actions{margin-top:2.4vw}
 #tv .feature .primary{padding:0 1.65vw}
 #tv .feature .primary,#tv .feature .restart{font-size:1.5vw}
+#tv .feature.album{top:14.25vw;bottom:3.5vw;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:27.5vw 1fr auto auto 1fr;column-gap:1.5vw}
+#tv .album h1{grid-area:3/1;margin:0 0 .65vw;font-size:3.05vw;-webkit-line-clamp:2}
+#tv .album .specs{grid-area:4/1}
+#tv .album .actions{grid-area:3/2/5/3;align-self:center;margin:0}
+#tv .prints{grid-area:1/1/2/3;position:relative;height:100%;isolation:isolate;pointer-events:none}
+#tv .prints:before{content:"";position:absolute;inset:-4vw -2vw -4vw -5vw;background:radial-gradient(ellipse at 42% 46%,#a56f4270,transparent 68%)}
+#tv .prints svg{display:none}
+#tv .prints svg:only-child{display:block;position:absolute;inset:0;margin:auto;width:10vw;height:10vw;color:var(--accent);opacity:.55}
+/* Keep the print proportions close to the source. Limit very wide or tall crops. */
+#tv .prints img{position:absolute;left:50%;top:54%;width:auto;min-width:12vw;max-width:24vw;height:19vw;border:.56vw solid #faf5ea;border-bottom-width:1.15vw;border-radius:.16vw;background:#faf5ea;box-shadow:0 .12vw .22vw #190d08a8,.24vw .65vw 1vw #130a0859;transform:translate(-50%,-50%) rotate(-5deg);z-index:3}
+#tv .prints img:nth-of-type(2){left:68%;top:45%;height:17.65vw;max-width:21.5vw;transform:translate(-50%,-50%) rotate(13deg);filter:brightness(.91);z-index:2}
+#tv .prints img:nth-of-type(3){left:31%;top:43%;height:17vw;max-width:21vw;transform:translate(-50%,-50%) rotate(-15deg);filter:brightness(.85);z-index:1}
+#tv .prints img:first-of-type:nth-last-of-type(2){left:38%;transform:translate(-50%,-50%) rotate(-9deg)}
+#tv .prints img:only-of-type{top:50%;height:22vw;max-width:30vw}
 #tv .listing{position:absolute;top:14.25vw;right:4.25vw;left:48vw;display:grid;grid-template-columns:100%;gap:.76vw}
 #tv .entry{width:100%;height:4.85vw;padding:0 1.3vw;gap:1.2vw;background:#ffffff0b}
 #tv .entry.selected{background:#43302b}

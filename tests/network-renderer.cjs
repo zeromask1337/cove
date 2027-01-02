@@ -98,6 +98,7 @@ async function run(){
     assert.equal(await js('!!document.querySelector("clip")'),false);
   }
   async function previews(viaHelper) {
+    assert.equal(await js('document.querySelectorAll(".prints").length'),0);
     const row=i=>'document.querySelector("[data-action=row-'+i+'] .preview img")';
     const hero='document.querySelector(".network-art img")';
     await until(row(0)+'?.naturalWidth===640 && '+row(1)+'?.naturalWidth>0 && '+row(3)+'?.naturalWidth>0');
@@ -401,6 +402,19 @@ async function run(){
   await until('document.querySelector(".entry.selected .stack img")?.naturalWidth>0');
   assert.equal(await js('document.querySelector(".network-art img").src'),cover);
   assert.equal(await js('document.querySelector(".entry.selected .stack img").src'),cover);
+  const prints='[...document.querySelectorAll(".prints img")]';
+  await until(prints+'.filter(img=>img.naturalWidth>0).length===3');
+  assert.deepEqual(await js(prints+'.map(img=>img.src)'),
+    await js('[...document.querySelectorAll(".entry.selected .stack img")].map(img=>img.src)'));
+  assert.equal(await js('new Set('+prints+'.map(img=>getComputedStyle(img).transform)).size'),3);
+  assert.ok(await js(`${prints}.every(img=>{
+    const r=img.getBoundingClientRect();
+    return r.left>0 && r.width>innerWidth*.1 &&
+      r.top>document.querySelector('.directory-path').getBoundingClientRect().bottom &&
+      r.right<document.querySelector('.listing').getBoundingClientRect().left &&
+      r.bottom<document.querySelector('.feature h1').getBoundingClientRect().top;
+  })`));
+  await shot('folder-prints');
   // The unvisited branch is complete, including a cycle and a short final
   // response. No Browse (even a background request) during cached navigation.
   const browses=()=>js("performance.getEntriesByName(location.origin+'/browse').length");
@@ -579,6 +593,7 @@ async function run(){
   await play('second');
   await check('row-3');
   await key('ArrowDown');
+  await until(prints+'.length===1 && '+prints+'[0].naturalWidth>0');
   await shot('long-title');
   assert.match(await text('.feature h1'),/….*#37$/);
   await key('Enter');

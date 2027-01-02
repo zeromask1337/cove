@@ -177,7 +177,7 @@ function libraryPreviews(ui) {
   // One decoder and request at a time. Row changes replace DOM nodes, so
   // only paint the current rows, never nodes captured by an async callback.
   function pump() {
-    let job, backdrop;
+    let job, pile;
     for (const row of rows) {
       const {key,node,folder}=row;
       // A full screen of stacks can outlive an entry in the byte LRU.
@@ -186,16 +186,24 @@ function libraryPreviews(ui) {
       const hit=cache.get(key);
       if (hit?.url) {
         if (folder || node.tagName!=='TEMPLATE') paint(node,hit.url,folder);
-        if (row.selected && !backdrop && (!folder || folder.querySelector('img')===node.previousElementSibling)) {
-          backdrop=hit.url;
-          paint(ui.querySelector('.network-art'),backdrop);
-        }
+        if (row.selected && folder) pile=folder;
+        else if (row.selected) paint(ui.querySelector('.network-art'),hit.url);
         row.painted=true;
         continue;
       }
       if (hit || job || active) continue;
       const art=node.dataset.poster && node.dataset.poster!==node.dataset.src && !cache.get('art'+key);
       job={row,art};
+    }
+    if (pile) {
+      // Cached back layers may arrive first. Match the tile's current order,
+      // sharing its blob URLs and skipping missing images.
+      const art=ui.querySelector('.prints');
+      const prints=art.querySelectorAll('img');
+      pile.querySelectorAll('img').forEach((img,i)=>{
+        if (!prints[i]) art.append(img.cloneNode());
+        else if (prints[i].src!==img.src) prints[i].src=img.src;
+      });
     }
     if (!job) return;
     const {row,art}=job;
@@ -219,8 +227,8 @@ function libraryPreviews(ui) {
       const folder=node.closest('.folder-icon');
       const selected=node.closest('.entry')?.classList.contains('selected')||false;
       const layer=folder?Array.from(folder.querySelectorAll('template')).indexOf(node):0;
-      // Prepare every front cover before spending bandwidth on back layers.
-      const priority=layer?3+layer:selected?0:folder?2:node.tagName==='TEMPLATE'?3:1;
+      // Fill the selected pile first, then visible files and front covers.
+      const priority=selected?0:layer?3+layer:folder?2:node.tagName==='TEMPLATE'?3:1;
       return {node,server,folder,selected,priority,key:JSON.stringify([source,server,mode,address,id,kind,src,poster,revision])};
     }).filter(row=>row.key.length<=8192);
     rows.sort((a,b)=>a.priority-b.priority);
