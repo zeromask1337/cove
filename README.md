@@ -78,6 +78,8 @@ The build targets wasm32 with SIMD disabled. Rebuilding requires Clang with wasm
 
 ## TV testing
 
+For an existing macOS Cove Spaces setup, [update the simulator launcher](scripts/simulator/) to keep the LG remote beside the TV on fresh launches and reused workspaces.
+
 The local calibration for the NanoCell measured a balanced CPU slowdown of **3.1×** on the original Mac. The UI target is 1920 × 1080. The profile belongs to this computer. Measurements, browser sessions and local tools are ignored by Git. Without a local profile the runner shows an uncalibrated 4× estimate. To measure a TV, open TV Lab, select **Calibrate TV**, and visit the displayed address on the TV.
 
 The Electron 11 runtime is obsolete. Use it only with trusted offline code. The app runs without Node access or network access in this lab. Test streaming, media formats, RAM and hardware decoding on a real TV. See the [LG feature inventory and Keenetic integration notes](docs/media-player.md).
