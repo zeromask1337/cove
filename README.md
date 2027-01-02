@@ -49,7 +49,9 @@ The network path has been tested with a loopback fixture in Chromium 87. The act
 
 [Cove CI](.github/workflows/ci.yml) runs on pull requests and pushes to `master`. It tests the checked-in player and lab, checks and tests both Blood packages, rebuilds their WebAssembly, exports `dist/Cove.html` and repeats the Node tests. The Linux and Mac toolchains can emit different bytes, so CI tests both builds for behavior. The Chromium 87 desktop and playback checks still require `npm test` on a Mac.
 
-GitHub Actions must be enabled. [Blacksmith requires a GitHub organization](https://docs.blacksmith.sh/introduction/quickstart). Personal repositories and organizations without the opt-in use GitHub-hosted `ubuntu-24.04`. To use [Blacksmith’s Ubuntu 24.04 x64 runner](https://docs.blacksmith.sh/blacksmith-runners/overview), grant its GitHub App access to this repository through [Blacksmith](https://app.blacksmith.sh), then set the Actions repository variable `BLACKSMITH_ENABLED` to `true` under **Settings → Secrets and variables → Actions → Variables**. No repository secrets are needed. If a job stays queued for `blacksmith-2vcpu-ubuntu-2404`, check app access or remove the variable and start a new run.
+[zeromask-labs/cove](https://github.com/zeromask-labs/cove) uses [Blacksmith’s Ubuntu 24.04 x64 runner](https://docs.blacksmith.sh/blacksmith-runners/overview). Personal forks and organizations without the opt-in use GitHub-hosted `ubuntu-24.04`.
+
+To enable Blacksmith in another [GitHub organization](https://docs.blacksmith.sh/introduction/quickstart), enable GitHub Actions, grant the [Blacksmith GitHub App](https://app.blacksmith.sh) access to the repository, then set the Actions repository variable `BLACKSMITH_ENABLED` to `true` under **Settings → Secrets and variables → Actions → Variables**. No repository secrets are needed. If a job stays queued for `blacksmith-2vcpu-ubuntu-2404`, check app access or remove the variable and start a new run.
 
 To reproduce CI, use a fresh checkout on Ubuntu 24.04 x64 with Node 24 and npm. The builds overwrite `app/bridge.js` and `lab/engine.wasm`.
 
