@@ -130,6 +130,14 @@ button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;paddin
 #tv .preview{position:relative;overflow:hidden;border-radius:.42vw;background:#0002}
 #tv .preview img{position:absolute;inset:0}
 #tv .folder-icon svg{width:2.45vw;height:2.45vw}
+#tv .folder-icon.stack{position:relative;isolation:isolate}
+#tv .stack svg{display:none}
+#tv .stack:before,#tv .stack:after,#tv .stack img{position:absolute;width:4.15vw;height:2.88vw;left:1.05vw;top:.25vw;border:.16vw solid #f9f4e9;border-radius:.2vw;background:#67615d;box-shadow:0 .12vw .32vw #0009}
+#tv .stack:before,#tv .stack:after{content:"";box-sizing:border-box}
+#tv .stack:before,#tv .stack img:nth-of-type(3){transform:translate(-.78vw,-.12vw) rotate(-13deg);filter:brightness(.76)}
+#tv .stack:after,#tv .stack img:nth-of-type(2){transform:translate(.78vw,-.1vw) rotate(12deg);filter:brightness(.88);z-index:1}
+#tv .stack img:nth-of-type(2){z-index:2}
+#tv .stack img:first-of-type{transform:translateY(.25vw) rotate(-3deg);z-index:3}
 #tv .entry strong{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:510;font-size:1.56vw}
 #tv .entry span{color:var(--soft);font-size:1.26vw;font-variant-numeric:tabular-nums}
 #tv .scan{display:none;flex:none;width:1vw;height:1vw;border:.14vw solid #ffffff38;border-top-color:var(--accent);border-radius:50%}

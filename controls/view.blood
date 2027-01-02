@@ -183,7 +183,49 @@ fn preview_data(item: Item) -> str {
     "data-id='${escape(item.id)}' data-kind='${item.kind}' data-src='${escape(item.src)}' data-poster='${escape(item.poster)}' data-stream-token='${escape(item.stream_token)}' data-art-token='${escape(item.art_token)}' data-revision='${escape(item.revision)}'"
 }
 
+// A folder of albums can borrow a stack from a descendant. Bound the
+// search even on cyclic catalogs, and never issue Browse from the view.
+fn folder_cards(c: Catalog, id: str, mut waiting: Vec<str>) -> str {
+    let queue = [id.clone()].to_vec()
+    let at: u64 = 0
+    while at < queue.len() {
+        let key = queue[at].clone()
+        at += 1
+        let .Some(folder) = c.cache.get_view(key) else {
+            if c.queued.contains(key) && !c.visited.contains(key) { waiting.push(key.clone()) }
+            continue
+        }
+        if folder.covers.len() > 0 {
+            let cards = ""
+            for i in folder.covers {
+                cards.push("<template ${preview_data(folder.entries[i])}></template>")
+            }
+            return cards
+        }
+        for child in folder.entries {
+            if queue.len() >= 24 { break }
+            if !queue.contains(child.id) { queue.push(child.id.clone()) }
+        }
+    }
+    ""
+}
+
+// Patch only the tile when a scan catches up with the visible directory.
+// Replacing the list would disturb focus and pointer navigation.
+fn refresh_covers(mut a: App) needs { Browser } {
+    a.net.waiting_covers.clear()
+    let top = a.net.folder.top
+    for i in top..a.list.len() {
+        if i >= top+VISIBLE { break }
+        let item = a.list[i]
+        if item.kind != "folder" { continue }
+        let cards = folder_cards(a.net.catalog,item.id,mut a.net.waiting_covers)
+        if cards != "" { Browser.covers("row-$i",cards) }
+    }
+}
+
 fn directory(mut a: App) -> str {
+    let waiting = Vec.new<str>()
     let n = a.net
     let f = n.folder
     let stars = f.group == "stars"
@@ -236,7 +278,10 @@ fn directory(mut a: App) -> str {
             if i >= f.top+VISIBLE { break }
             let item = a.list[i]
             let css = if i == a.index { "entry selected" } else { "entry" }
-            let tile = if item.kind == "folder" { "<div class='folder-icon'>${icon(item.kind)}</div>" } else {
+            let tile = if item.kind == "folder" {
+                let cards = folder_cards(n.catalog,item.id,mut waiting)
+                "<div class='folder-icon' aria-hidden='true'>${icon(item.kind)}$cards</div>"
+            } else {
                 "<div class='preview' aria-hidden='true' ${preview_data(item)}>${icon(item.kind)}</div>"
             }
             let body = "$tile<strong dir='auto'>${escape(item.title)}</strong><span>${info(item)}</span>"
@@ -253,5 +298,6 @@ fn directory(mut a: App) -> str {
         a.rows.push(options(t))
         out.push("</section>")
     }
+    a.net.waiting_covers = move waiting
     out
 }

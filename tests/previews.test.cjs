@@ -80,6 +80,28 @@ test('only current servers can supply bounded preview bytes from their own catal
   assert.equal(media.length,1);
 });
 
+test('a WMV fade-in produces a bright cover from a bounded ASF prefix',async t=>{
+  const {execFileSync}=require('node:child_process');
+  const {previewSource}=require('../scripts/preview-source.cjs');
+  const movie=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=white:s=320x240:r=30:d=3',
+    '-vf','fade=in:0:24','-c:v','wmv2','-f','asf','pipe:1']);
+  const ranges=[];
+  const base=await listen(t,require('node:http').createServer((req,res)=>{
+    ranges.push(req.headers.range);
+    res.writeHead(206,{'Content-Type':'video/x-ms-wmv'}).end(movie);
+  }));
+  const source=previewSource();
+  const xml='<BrowseResponse><Result><DIDL-Lite><item><res protocolInfo="http-get:*:video/x-ms-wmv:*">'+
+    '/fade.wmv</res></item></DIDL-Lite></Result></BrowseResponse>';
+  const [[,token]]=JSON.parse(await source.register(xml,base,'a'));
+  const {blob,scaled}=await source.read(token,'a',AbortSignal.timeout(10000),true);
+  assert.ok(scaled && blob.type==='image/jpeg');
+  const pixel=execFileSync('ffmpeg',['-v','error','-i','pipe:0','-vf','scale=1:1','-pix_fmt','gray',
+    '-f','rawvideo','pipe:1'],{input:Buffer.from(await blob.arrayBuffer())});
+  assert.ok(pixel[0]>160,'skip the nearly black frames at the start of the fade');
+  assert.deepEqual(ranges,[previewRange()]);
+});
+
 test('strict range server, large photo, black opening frames and a multi-MiB trailing MP4 index',async t=>{
   const {execFileSync}=require('node:child_process');
   const fs=require('node:fs');

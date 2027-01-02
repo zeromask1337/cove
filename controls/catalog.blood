@@ -10,6 +10,7 @@ struct Listing {
     complete: bool = false
     from_queue: bool = false
     first: Set<str> = Set.new<str>()
+    covers: Vec<u64> = Vec.new<u64>()
 }
 
 struct Catalog {
@@ -33,6 +34,15 @@ fn enqueue(mut c: Catalog, id: str) {
 
 fn scan_next(mut n: Network) needs { Browser } {
     if n.catalog.job.id != "" { return }
+    // Let visible albums jump the queue. Their original slots stay in
+    // place for retries after interruption and are skipped once visited.
+    for id in n.waiting_covers {
+        if n.catalog.visited.contains(id) || n.catalog.visited.len() >= 32769 { continue }
+        n.catalog.job = Listing { id: id.clone() }
+        Browser.scanning(true)
+        send(n)
+        return
+    }
     while n.catalog.cursor < n.catalog.queue.len() {
         let id = n.catalog.queue[n.catalog.cursor].clone()
         n.catalog.cursor += 1
@@ -107,8 +117,10 @@ fn catalog_response(mut n: Network, status: i32, text: str) -> bool needs { Brow
     if error != "" {
         if foreground { n.error = move error }
     } else {
-        for t in job.entries {
+        for i in 0..job.entries.len() {
+            let t = job.entries[i]
             if t.kind == "folder" { enqueue(mut n.catalog,t.id) }
+            else if job.covers.len() < 3 { job.covers.push(i) }
         }
         job.first = Set.new<str>()
         // Keep scanning after the snapshot budget fills. Uncached folders

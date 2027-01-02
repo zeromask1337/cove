@@ -275,6 +275,7 @@ fn reveal(a: App) needs { Browser } {
 fn draw(mut a: App) needs { Browser } {
     if a.picker == "choose" && a.discovery.state == "ready" { discover(mut a) }
     a.rows.clear()
+    a.net.waiting_covers.clear()
     let css = "cinema"
     let html = if viewing(a) {
         css.push(" viewer")
@@ -348,7 +349,14 @@ fn event(mut a: App, name: str, data: str, code: i32) -> bool needs { Browser } 
             discovered(mut a,code,data)
             return true
         }
-        if !a.network || !catalog_response(mut a.net,code,data) { return false }
+        if !a.network { return false }
+        let id = a.net.catalog.job.id.clone()
+        if !catalog_response(mut a.net,code,data) {
+            if a.net.waiting_covers.contains(id) && a.net.catalog.cache.contains(id) {
+                refresh_covers(mut a)
+            }
+            return false
+        }
         folder_focus(mut a)
     } else if viewing(a) {
         if name == "surface" && video(a.viewer) && a.viewer.error == "" {

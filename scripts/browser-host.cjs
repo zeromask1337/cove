@@ -287,6 +287,12 @@ function primitives(screen,ui,send) {
     },
     handle(url) { return handles.get(url)||''; },
     scanning(active) { ui.toggleAttribute?.('data-scanning',!!active); },
+    covers(row,cards) {
+      const tile=ui.querySelector('[data-action="'+row+'"] .folder-icon');
+      if (!tile || tile.querySelector('template')) return;
+      tile.insertAdjacentHTML('beforeend',cards);
+      previews.refresh();
+    },
     abort() { request?.abort(); request=null; },
     async request(url,body,mime,header,value,limit,ms) {
       const controller=request=new AbortController();

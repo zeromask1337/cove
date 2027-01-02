@@ -36,11 +36,14 @@ async function paths(xml) {
 // Feed the decoder only the bounded sample. cache:pipe makes an MP4 seekable
 // without giving FFmpeg access to the network or an input path.
 async function frame(blob,signal) {
-  const format={'video/mp4':'mov','video/webm':'matroska','video/x-matroska':'matroska','video/ogg':'ogg'};
+  const format={'video/mp4':'mov','video/webm':'matroska','video/x-matroska':'matroska','video/ogg':'ogg','video/x-ms-wmv':'asf'};
   const data=Buffer.from(await blob.arrayBuffer());
   if (signal.aborted) throw Error();
+  // The first nonblack frame of a fade can still be almost invisible.
+  // Choose a representative frame from at most 12 scaled video frames.
   const filter='scale=640:480:force_original_aspect_ratio=decrease,blackframe=amount=0:threshold=28,'+
-    'metadata=mode=select:key=lavfi.blackframe.pblack:value=98:function=less';
+    'metadata=mode=select:key=lavfi.blackframe.pblack:value=98:function=less'+
+    (format[blob.type]?",select='not(mod(n,4))',thumbnail=12":'');
   return new Promise((resolve,reject)=>{
     const child=execFile('ffmpeg',['-loglevel','quiet','-nostdin','-threads','1','-filter_threads','1',
       '-max_pixels','36000000','-protocol_whitelist','cache,pipe','-read_ahead_limit',String(data.length),

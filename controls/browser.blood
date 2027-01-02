@@ -25,6 +25,7 @@ extern service Browser {
     fn abort() = "web_abort"
     fn handle(url: [u8]) -> u32 = "web_handle"
     fn scanning(active: bool) = "web_scanning"
+    fn covers(row: [u8], cards: [u8]) = "web_covers"
     fn url(path: [u8], base: [u8]) -> u32 = "web_url"
     fn parse(text: [u8]) -> i32 = "web_parse"
     fn node(parent: i32, tag: [u8], index: i32) -> i32 = "web_node"

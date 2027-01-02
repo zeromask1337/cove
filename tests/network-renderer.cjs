@@ -384,11 +384,23 @@ async function run(){
   await key('Enter');
   await check('row-0');
   assert.equal(await text('.feature h1'),'Empty');
+  // A background response can decorate Trips without remounting Empty.
+  await js('window.emptyRow=document.activeElement; true');
+  const cards='[...document.querySelectorAll("[data-action=row-3] .stack img")]';
+  await until(cards+'.filter(img=>img.naturalWidth>0).length===3');
+  assert.ok(await js('window.emptyRow===document.activeElement && !window.emptyRow.querySelector("img")'));
+  assert.equal(await js('new Set('+cards+'.map(img=>getComputedStyle(img).transform)).size'),3);
+  const cover=await js(cards+'[0].src');
   await trips();
   const discoveredFrame=await previews(true);
+  assert.equal(discoveredFrame,cover);
   await key('Back','Back');
   await check('row-1');
   await until('!document.querySelector("#ui[data-scanning]")');
+  // Browse Folders has no files of its own. Its front cover comes from Trips.
+  await until('document.querySelector(".entry.selected .stack img")?.naturalWidth>0');
+  assert.equal(await js('document.querySelector(".network-art img").src'),cover);
+  assert.equal(await js('document.querySelector(".entry.selected .stack img").src'),cover);
   // The unvisited branch is complete, including a cycle and a short final
   // response. No Browse (even a background request) during cached navigation.
   const browses=()=>js("performance.getEntriesByName(location.origin+'/browse').length");

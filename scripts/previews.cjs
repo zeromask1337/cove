@@ -4,7 +4,7 @@ function previewLimit() { return 8*1024*1024; }
 function previewRange(video=true) { return 'bytes=0-'+((video?2*1024*1024:previewLimit())-1); }
 async function previewBytes(response,limit=previewLimit()) {
   const type=response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-  if (!response.ok || !/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|ogg|x-matroska))$/.test(type) ||
+  if (!response.ok || !/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|ogg|x-matroska|x-ms-wmv))$/.test(type) ||
       Number(response.headers.get('content-length'))>limit) {
     await response.body?.cancel();
     throw Error('Unsupported or oversized preview');
@@ -160,27 +160,37 @@ function libraryPreviews(ui) {
     }
     return thumbnail(await previewSample(art?poster:src,options,video),signal);
   }
-  function paint(node,url) {
+  function paint(node,url,folder) {
     if (!node) return;
-    const old=node.querySelector('img');
+    const old=folder?node.previousElementSibling:node.querySelector('img');
     if (old?.src===url) return;
-    old?.remove();
+    if (old?.tagName==='IMG') old.remove();
     const img=new Image();
     img.alt='';
     img.draggable=false;
     img.src=url;
-    node.append(img);
+    if (folder) {
+      node.before(img);
+      folder.classList.add('stack');
+    } else node.append(img);
   }
   // One decoder and request at a time. Row changes replace DOM nodes, so
   // only paint the current rows, never nodes captured by an async callback.
   function pump() {
-    let job;
+    let job, backdrop;
     for (const row of rows) {
-      const {key,node}=row;
+      const {key,node,folder}=row;
+      // A full screen of stacks can outlive an entry in the byte LRU.
+      // Do not fetch a visible image again just because it was evicted.
+      if (row.painted) continue;
       const hit=cache.get(key);
       if (hit?.url) {
-        if (node.tagName!=='TEMPLATE') paint(node,hit.url);
-        if (row.selected) paint(ui.querySelector('.network-art'),hit.url);
+        if (folder || node.tagName!=='TEMPLATE') paint(node,hit.url,folder);
+        if (row.selected && !backdrop && (!folder || folder.querySelector('img')===node.previousElementSibling)) {
+          backdrop=hit.url;
+          paint(ui.querySelector('.network-art'),backdrop);
+        }
+        row.painted=true;
         continue;
       }
       if (hit || job || active) continue;
@@ -206,10 +216,14 @@ function libraryPreviews(ui) {
     rows=Array.from(ui.querySelectorAll('.listing [data-kind]'),node=>{
       const {source,server,mode,address}=list.dataset;
       const {id,kind,src,poster,revision}=node.dataset;
-      return {node,server,key:JSON.stringify([source,server,mode,address,id,kind,src,poster,revision]),
-        selected:node.closest('.entry')?.classList.contains('selected')||false};
+      const folder=node.closest('.folder-icon');
+      const selected=node.closest('.entry')?.classList.contains('selected')||false;
+      const layer=folder?Array.from(folder.querySelectorAll('template')).indexOf(node):0;
+      // Prepare every front cover before spending bandwidth on back layers.
+      const priority=layer?3+layer:selected?0:folder?2:node.tagName==='TEMPLATE'?3:1;
+      return {node,server,folder,selected,priority,key:JSON.stringify([source,server,mode,address,id,kind,src,poster,revision])};
     }).filter(row=>row.key.length<=8192);
-    rows.sort((a,b)=>Number(b.selected)-Number(a.selected));
+    rows.sort((a,b)=>a.priority-b.priority);
     if (active && !rows.some(row=>row.key===active.key)) {
       active.controller.abort();
       active=null;
